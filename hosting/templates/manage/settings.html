@@ -1,0 +1,61 @@
+
+{% extends 'manage/base_manage.html' %}
+
+{% block title %}Settings - {{ project.name }}{% endblock %}
+
+{% block style %}
+<style>
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+    .page-title { font-size: 1.8rem; font-weight: 700; color: var(--light-text); }
+    .page-title span { color: var(--primary-blue); }
+    .tabs { display: flex; border-bottom: 1px solid var(--grid-lines); margin-bottom: 30px; overflow-x: auto; }
+    .tab-btn { background: none; border: none; color: var(--gray-text); padding: 15px 25px; cursor: pointer; transition: var(--transition); font-weight: 600; font-size: 1rem; border-bottom: 2px solid transparent; white-space: nowrap; text-decoration: none; }
+    .tab-btn.active { color: var(--primary-blue); border-bottom-color: var(--primary-blue); }
+    
+    .section { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+    .section-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+    .section-title i { color: var(--primary-blue); }
+
+    .table-wrapper { overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--grid-lines); }
+    .data-table thead { background-color: rgba(255,255,255,0.02); }
+    .data-table th { color: var(--gray-text); font-size: 0.9rem; font-weight: 500; }
+    .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .status-connected { background: rgba(76, 175, 80, 0.15); color: var(--success-green); }
+    .status-not-connected { background: rgba(255, 152, 0, 0.15); color: var(--warning-orange); }
+
+    .action-btn { padding: 8px 15px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: var(--transition); }
+    .action-btn:hover { filter: brightness(1.2); }
+    .action-btn.danger { background: var(--danger-red); }
+
+    .form-inline { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+    .form-group { flex-grow: 1; margin-bottom: 20px; }
+    .form-group:last-of-type { margin-bottom: 0; }
+    .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); }
+    .form-group input { width: 100%; padding: 12px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); }
+    .form-group input:focus { border-color: var(--primary-blue); outline: none; }
+    .form-group input[readonly] { background: var(--darker-bg); color: var(--gray-text); cursor: not-allowed; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Settings: <span>{{ project.name }}</span></h1>
+</div>
+<div class="tabs">
+    <a href="{% url 'manage_project' project.id %}?section=overview" class="tab-btn {% if section == 'overview' %}active{% endif %}">Overview</a>
+    <a href="{% url 'manage_project' project.id %}?section=deployments" class="tab-btn {% if section == 'deployments' %}active{% endif %}">Deployments</a>
+    <a href="{% url 'file_manager' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'file_manager' %}active{% endif %}">File Manager</a>
+    <a href="{% url 'manage_project' project.id %}?section=database" class="tab-btn {% if section == 'database' %}active{% endif %}">Database</a>
+    <a href="{% url 'project_terminal' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'project_terminal' %}active{% endif %}">Terminal</a>
+    <a href="{% url 'install_requirements' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'install_requirements' %}active{% endif %}">Install Package</a>
+    <a href="{% url 'manage_project' project.id %}?section=settings" class="tab-btn {% if section == 'settings' %}active{% endif %}">Settings</a>
+</div>
+
+<div class="section">
+    <h2 class="section-title"><i class="fas fa-project-diagram"></i> Project Information</h2>
+    <div class="form-group"><label for="project-name">Project Name</label><input type="text" id="project-name" value="{{ project.name }}" readonly></div>
+    <div class="form-group"><label for="project-id">Project ID</label><input type="text" id="project-id" value="{{ project.id }}" readonly></div>
+</div>
+{% endblock content %}

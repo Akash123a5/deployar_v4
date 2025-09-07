@@ -1,0 +1,70 @@
+{% load static %}
+
+<div class="project-tabs">
+    <nav class="tabs-nav">
+        <a href="{% url 'manage_project' project.id %}?section=overview" 
+           class="tab-item {% if active_tab == 'overview' %}active{% endif %}">
+            <i class="fas fa-home"></i>
+            Overview
+        </a>
+        <a href="{% url 'manage_project' project.id %}?section=settings" 
+           class="tab-item {% if active_tab == 'settings' %}active{% endif %}">
+            <i class="fas fa-cog"></i>
+            Settings
+        </a>
+
+        <a href="{% url 'manage_project' project.id %}?section=env" 
+           class="tab-item {% if active_tab == 'env' %}active{% endif %}">
+            <i class="fas fa-key"></i>
+            Environment
+        </a>
+        <a href="{% url 'manage_project' project.id %}?section=domains" 
+           class="tab-item {% if active_tab == 'domains' %}active{% endif %}">
+            <i class="fas fa-globe"></i>
+            Domains
+        </a>
+        <a href="{% url 'manage_project' project.id %}?section=deployments" 
+           class="tab-item {% if active_tab == 'deployments' %}active{% endif %}">
+            <i class="fas fa-rocket"></i>
+            Deployments
+        </a>
+    </nav>
+</div>
+
+<style>
+.project-tabs {
+    margin: 2rem 0;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.tabs-nav {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: -1px;
+}
+
+.tab-item {
+    padding: 0.75rem 1.25rem;
+    color: #6c757d;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.tab-item:hover {
+    color: #495057;
+    border-bottom-color: #dee2e6;
+}
+
+.tab-item.active {
+    color: #0d6efd;
+    border-bottom-color: #0d6efd;
+}
+
+.tab-item i {
+    font-size: 0.9em;
+}
+</style>

@@ -1,0 +1,22 @@
+{% extends "manage/base_manage.html" %}
+{% block content %}
+    {% if section == "overview" %}
+        {% include "manage/overview.html" %}
+    {% elif section == "file_manager" %}
+        {% include "manage/file_manager.html" %}
+    {% elif section == "terminal" %}
+        {% include "manage/terminal.html" %}
+    {% elif section == "settings" %}
+        {% include "manage/settings.html" %}
+    {% elif section == "deployments" %}
+        {% include "manage/deployments.html" %}
+    {% elif section == "database" %}
+        {% include "manage/database.html" %}
+    {% elif section == "install_requirements" %}
+        {% include "manage/install_requirements.html" %}
+    {% elif section == "editor" %}
+        {% include "manage/editor.html" %}
+    {% else %}
+        <p>No section found.</p>
+    {% endif %}
+{% endblock %}

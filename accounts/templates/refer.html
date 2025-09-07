@@ -1,0 +1,364 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DevOps Dashboard - Referrals{% endblock %}
+
+{% block style %}
+    <style>
+        :root {
+            --primary-blue: #377DFF;
+            --secondary-cyan: #00F0FF;
+            --accent-pink: #FF2D75;
+            --dark-base: #0D0F17;
+            --darker-bg: #080A10;
+            --light-text: #F8FAFF;
+            --gray-text: #8C93A3;
+            --success-green: #4CAF50;
+            --warning-orange: #FF9800;
+            --blue-radial: rgba(55, 125, 255, 0.15);
+            --cyan-radial: rgba(0, 240, 255, 0.1);
+            --grid-lines: rgba(255, 255, 255, 0.05);
+            --card-radius: 16px;
+            --transition: all 0.3s ease;
+            --sidebar-width: 250px;
+        }
+
+        /* Referral Page */
+        .page-title { font-size: 1.8rem; font-weight: 700; margin-bottom: 20px; color: var(--light-text); }
+        .referral-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 20px; }
+        
+        .left-column { grid-column: span 12; display: flex; flex-direction: column; gap: 20px; }
+        .right-column { grid-column: span 12; display: flex; flex-direction: column; gap: 20px; }
+
+        .section { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+        .section-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .section-title i { color: var(--primary-blue); }
+
+        .referral-balance-card { background: linear-gradient(135deg, rgba(55, 125, 255, 0.1), rgba(0, 240, 255, 0.05)); text-align: center; padding: 30px; }
+        .referral-balance-card .card-title { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--gray-text); margin-bottom: 10px; font-size: 1rem; }
+        .referral-balance-card .balance-amount { font-size: clamp(2.5rem, 5vw, 3.5rem); font-weight: 700; background: linear-gradient(to right, var(--primary-blue), var(--secondary-cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 25px; }
+        .card-actions { display: flex; gap: 15px; }
+        .card-actions .action-btn { flex: 1; padding: 12px; border-radius: 8px; border: none; font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); display: flex; align-items: center; justify-content: center; gap: 8px; }
+        #withdraw-btn { background: var(--primary-blue); color: var(--light-text); }
+        #withdraw-btn:hover { background: var(--secondary-cyan); color: var(--dark-base); }
+        #transfer-btn { background: rgba(255, 255, 255, 0.1); color: var(--light-text); }
+        #transfer-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
+        .stats-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        .stat-card { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+        .stat-card .card-title { color: var(--gray-text); margin-bottom: 10px; }
+        .stat-card .card-value { font-size: 2.2rem; font-weight: 700; color: var(--light-text); }
+        
+        .referral-link-section p { color: var(--gray-text); margin-bottom: 20px; }
+        .link-group { display: flex; align-items: center; background: #080A10; border-radius: 8px; padding: 5px; border: 1px solid var(--grid-lines); margin-bottom: 20px; }
+        #referral-link-input { background: transparent; border: none; flex-grow: 1; font-family: monospace; color: var(--light-text); padding: 10px; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; }
+        #copy-link-btn { background: var(--primary-blue); border: none; color: var(--light-text); font-size: 0.9rem; cursor: pointer; padding: 10px 20px; border-radius: 6px; }
+        #copy-link-btn:hover { opacity: 0.9; }
+        .social-share { display: flex; justify-content: center; gap: 15px; }
+        .social-share a { color: var(--gray-text); font-size: 1.5rem; transition: var(--transition); }
+        .social-share a:hover { color: var(--primary-blue); transform: scale(1.1); }
+        
+        .history-controls { display: flex; flex-direction: column; align-items: stretch; margin-bottom: 20px; gap: 15px; }
+        .search-wrapper { position: relative; display: flex; align-items: center; }
+        .search-wrapper i { position: absolute; left: 15px; color: var(--gray-text); }
+        #referral-search { background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); padding: 10px 15px 10px 40px; font-size: 0.9rem; width: 100%; transition: var(--transition); }
+        #referral-search:focus { border-color: var(--primary-blue); outline: none; }
+        #status-filter { background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); padding: 10px 15px; font-size: 0.9rem; cursor: pointer; width: 100%; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%238C93A3' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e"); background-position: right 15px center; background-repeat: no-repeat; background-size: 1em; padding-right: 40px; }
+        #status-filter:focus { border-color: var(--primary-blue); outline: none; }
+
+        .transaction-table-wrapper { overflow-x: auto; }
+        .transaction-table { width: 100%; border-collapse: collapse; }
+        .transaction-table th, .transaction-table td { padding: 15px; text-align: left; }
+        .transaction-table thead { border-bottom: 1px solid var(--grid-lines); }
+        .transaction-table th { color: var(--gray-text); font-size: 0.9rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;}
+        .transaction-table tbody tr { border-bottom: 1px solid var(--grid-lines); transition: background-color 0.2s; }
+        .transaction-table tbody tr:last-child { border-bottom: none; }
+        .transaction-table tbody tr:hover { background-color: rgba(255,255,255,0.03); }
+        .transaction-table .amount-credit { color: var(--success-green); }
+        .status-badge { padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; }
+        .status-completed { background: rgba(76, 175, 80, 0.15); color: var(--success-green); }
+        .status-pending { background: rgba(255, 152, 0, 0.15); color: var(--warning-orange); }
+
+        .pagination-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--grid-lines); }
+        .pagination-controls button { background: rgba(255, 255, 255, 0.1); border: none; color: var(--light-text); padding: 8px 15px; border-radius: 6px; cursor: pointer; transition: var(--transition); }
+        .pagination-controls button:hover:not(:disabled) { background: var(--primary-blue); }
+        .pagination-controls button:disabled { opacity: 0.5; cursor: not-allowed; }
+        #page-info { color: var(--gray-text); font-size: 0.9rem; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-content { background: var(--dark-base); border-radius: var(--card-radius); padding: 30px; width: 90%; max-width: 450px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform: scale(0.9); transition: transform 0.3s ease; }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .modal-header h2 { margin: 0; font-size: 1.25rem; }
+        .close-btn { background: none; border: none; color: var(--gray-text); font-size: 1.8rem; cursor: pointer; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); font-size: 0.9rem; }
+        .form-group input { width: 100%; padding: 12px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); font-size: 1rem; }
+        .form-group input:focus { border-color: var(--primary-blue); outline: none; }
+        
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+
+        .form-btn { width: 100%; padding: 12px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+        .form-btn:hover { background: var(--secondary-cyan); color: var(--dark-base); }
+
+        /* --- Responsive Adjustments --- */
+        
+        /* Tablet & Small Desktop */
+        @media (min-width: 769px) {
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+            .history-controls { flex-direction: row; justify-content: space-between; }
+            #referral-search, #status-filter { width: auto; }
+        }
+
+        /* Desktop */
+        @media (min-width: 993px) {
+            .referral-grid { grid-template-columns: 7fr 5fr; }
+            .left-column { grid-column: span 7; }
+            .right-column { grid-column: span 5; }
+        }
+        
+        /* Mobile */
+        @media (max-width: 992px) {
+            /* Handled by base.html */
+        }
+
+        @media (max-width: 768px) {
+            .header-right .header-btn span, .user-profile-link span { display: none; }
+        }
+        
+        /* Small Mobile */
+        @media (max-width: 576px) { 
+            .page-title { font-size: 1.5rem; }
+            .logo h1 { font-size: 1.2rem; }
+            .stat-card .card-value { font-size: 2rem; }
+            .card-actions { flex-direction: column; }
+            .pagination-controls { flex-direction: column; gap: 15px; }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <!-- Main Content -->
+    <main class="main-content" id="mainContent">
+        <h1 class="page-title">Refer & Earn</h1>
+        <div class="referral-grid">
+            <div class="left-column">
+                <div class="section referral-balance-card">
+                    <div class="card-title"><i class="fas fa-wallet"></i><span>Referral Balance</span></div>
+                    <div class="balance-amount">${{ referral_balance|default:"0.00" }}</div>
+                    <div class="card-actions">
+                        <button id="withdraw-btn" class="action-btn"><i class="fas fa-hand-holding-usd"></i> Withdraw</button>
+                        <button id="transfer-btn" class="action-btn"><i class="fas fa-exchange-alt"></i> Transfer</button>
+                    </div>
+                </div>
+                <div class="section referral-link-section">
+                    <h2 class="section-title" style="justify-content: center;"><i class="fas fa-share-alt"></i> Share Your Link</h2>
+                    <p>Share this link and earn rewards from every new user.</p>
+                    <div class="link-group">
+                        <input type="text" id="referral-link-input" value="{{ request.scheme }}://{{ request.get_host }}{% url 'register' %}?ref={{ ref_code }}" readonly>
+                        <button id="copy-link-btn"><i class="fas fa-copy"></i> Copy</button>
+                    </div>
+                    <div class="social-share">
+                        <a href="https://www.facebook.com/sharer/sharer.php?u={{ request.scheme }}://{{ request.get_host }}{% url 'register' %}?ref={{ ref_code }}" target="_blank" title="Share on Facebook"><i class="fab fa-facebook"></i></a>
+                        <a href="https://twitter.com/intent/tweet?url={{ request.scheme }}://{{ request.get_host }}{% url 'register' %}?ref={{ ref_code }}&text=Join me on DevOps Dashboard!" target="_blank" title="Share on Twitter"><i class="fab fa-twitter"></i></a>
+                        <a href="https://api.whatsapp.com/send?text=Join me on DevOps Dashboard: {{ request.scheme }}://{{ request.get_host }}{% url 'register' %}?ref={{ ref_code }}" target="_blank" title="Share on WhatsApp"><i class="fab fa-whatsapp"></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="right-column">
+                 <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="card-title"><i class="fas fa-users"></i><span>Total Referrals</span></div>
+                        <div class="card-value">{{ referred_count }}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="card-title"><i class="fas fa-coins"></i><span>Total Earnings</span></div>
+                        <div class="card-value">${{ total_earnings|default:"0.00" }}</div>
+                    </div>
+                </div>
+                <div class="section">
+                    <h2 class="section-title"><i class="fas fa-history"></i> Referral History</h2>
+                    <div class="history-controls">
+                        <div class="search-wrapper">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="referral-search" placeholder="Search by user email...">
+                        </div>
+                        <div class="filter-wrapper">
+                             <select id="status-filter">
+                                <option value="all">All Statuses</option>
+                                <option value="completed">Completed</option>
+                                <option value="pending">Pending</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="transaction-table-wrapper">
+                        <table class="transaction-table">
+                            <thead>
+                                <tr><th>User</th><th>Date</th><th>Status</th><th>Earning</th></tr>
+                            </thead>
+                            <tbody id="referral-table-body">
+                                {% for referral in referred_users %}
+                                <tr>
+                                    <td>{{ referral.referred.full_name|default:referral.referred.username }}</td>
+                                    <td>{{ referral.created_at|date:"M d, Y" }}</td>
+                                    <td><span class="status-badge status-completed">Completed</span></td>
+                                    <td class="amount-credit">+${{ referral.earning|floatformat:2 }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" style="text-align: center; color: var(--gray-text);">No referral history found.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-controls">
+                        <button id="prev-page-btn" disabled>&laquo; Previous</button>
+                        <span id="page-info"></span>
+                        <button id="next-page-btn">Next &raquo;</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <div class="modal-overlay" id="withdrawModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Withdraw Referral Earnings</h2>
+                <button class="close-btn" id="closeWithdrawModalBtn">&times;</button>
+            </div>
+            <form id="withdraw-form" method="post" action="{% url 'withdraw_referral_balance' %}">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="method">Withdrawal Method</label>
+                    <input type="text" id="method" name="method" placeholder="e.g., USDT (TRC20)" required>
+                </div>
+                <div class="form-group">
+                    <label for="account-number">Account Number/Address</label>
+                    <input type="text" id="account-number" name="account_number" placeholder="Enter your wallet address or account number" required>
+                </div>
+                <div class="form-group">
+                    <label for="withdraw-amount">Amount (USD)</label>
+                    <input type="number" id="withdraw-amount" name="amount" placeholder="e.g., 50.00" step="0.01" required>
+                </div>
+                <button type="submit" class="form-btn">Confirm Withdrawal</button>
+            </form>
+        </div>
+    </div>
+    <div class="modal-overlay" id="transferModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Transfer to Main Balance</h2>
+                <button class="close-btn" id="closeTransferModalBtn">&times;</button>
+            </div>
+            <form id="transfer-form" method="post" action="{% url 'transfer_referral_balance' %}"> {# Assuming a new URL for transfer #}
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="transfer-amount-modal">Amount to Transfer (USD)</label>
+                    <input type="number" id="transfer-amount-modal" name="amount" placeholder="e.g., 25.00" step="0.01" required>
+                </div>
+                <button type="submit" class="form-btn">Confirm Transfer</button>
+            </form>
+        </div>
+    </div>
+{% endblock %}
+
+{% block script %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Toast Notification (from base.html, ensure it's available or redefine if needed)
+            const toastContainer = document.getElementById('toast-container');
+            function showToast(title, message, type = 'success', duration = 5000) {
+                const toast = document.createElement('div');
+                toast.classList.add('toast', type);
+                const iconClass = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+                toast.innerHTML = `<div class="toast-icon"><i class="fas ${iconClass}"></i></div><div><div class="toast-title">${title}</div><div class="toast-message">${message}</div></div><div class="toast-progress"></div>`;
+                toastContainer.appendChild(toast);
+                setTimeout(() => { toast.classList.add('closing'); toast.addEventListener('animationend', () => toast.remove()); }, duration);
+            }
+
+            // Copy Link Button
+            const copyLinkBtn = document.getElementById('copy-link-btn');
+            const referralLinkInput = document.getElementById('referral-link-input');
+            copyLinkBtn.addEventListener('click', () => {
+                navigator.clipboard.writeText(referralLinkInput.value).then(() => {
+                    const originalContent = copyLinkBtn.innerHTML;
+                    copyLinkBtn.innerHTML = `<i class="fas fa-check"></i> Copied!`;
+                    setTimeout(() => { copyLinkBtn.innerHTML = originalContent; }, 2000);
+                });
+            });
+
+            // Modal Logic
+            const withdrawBtn = document.getElementById('withdraw-btn');
+            const transferBtn = document.getElementById('transfer-btn');
+            const withdrawModal = document.getElementById('withdrawModal');
+            const transferModal = document.getElementById('transferModal');
+            const closeWithdrawModalBtn = document.getElementById('closeWithdrawModalBtn');
+            const closeTransferModalBtn = document.getElementById('closeTransferModalBtn');
+            
+            const openModal = (modal) => modal.classList.add('active');
+            const closeModal = (modal) => modal.classList.remove('active');
+
+            withdrawBtn.addEventListener('click', () => openModal(withdrawModal));
+            transferBtn.addEventListener('click', () => openModal(transferModal));
+            closeWithdrawModalBtn.addEventListener('click', () => closeModal(withdrawModal));
+            closeTransferModalBtn.addEventListener('click', () => closeModal(transferModal));
+            
+            [withdrawModal, transferModal].forEach(modal => {
+                modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(modal); });
+            });
+
+            // Referral History Logic: Search, Filter, Pagination
+            const searchInput = document.getElementById('referral-search');
+            const statusFilter = document.getElementById('status-filter');
+            const tableBody = document.getElementById('referral-table-body');
+            const allRows = Array.from(tableBody.querySelectorAll('tr'));
+            const prevPageBtn = document.getElementById('prev-page-btn');
+            const nextPageBtn = document.getElementById('next-page-btn');
+            const pageInfo = document.getElementById('page-info');
+            
+            let currentPage = 1;
+            const rowsPerPage = 10;
+            let filteredRows = allRows;
+
+            function updateTable() {
+                const searchTerm = searchInput.value.toLowerCase();
+                const filterValue = statusFilter.value;
+
+                filteredRows = allRows.filter(row => {
+                    const userEmail = row.cells[0].textContent.toLowerCase();
+                    const status = row.cells[2].textContent.toLowerCase();
+                    const matchesSearch = userEmail.includes(searchTerm);
+                    const matchesFilter = (filterValue === 'all') || status.includes(filterValue);
+                    return matchesSearch && matchesFilter;
+                });
+                
+                const totalPages = Math.ceil(filteredRows.length / rowsPerPage);
+                currentPage = Math.max(1, Math.min(currentPage, totalPages));
+
+                const startIndex = (currentPage - 1) * rowsPerPage;
+                const endIndex = startIndex + rowsPerPage;
+                const pageRows = filteredRows.slice(startIndex, endIndex);
+
+                allRows.forEach(row => row.style.display = 'none');
+                pageRows.forEach(row => row.style.display = '');
+
+                pageInfo.textContent = `Page ${currentPage} of ${totalPages || 1}`;
+                prevPageBtn.disabled = currentPage === 1;
+                nextPageBtn.disabled = currentPage === totalPages || totalPages === 0;
+            }
+
+            [searchInput, statusFilter].forEach(el => el.addEventListener('input', () => {
+                currentPage = 1;
+                updateTable();
+            }));
+
+            prevPageBtn.addEventListener('click', () => { if (currentPage > 1) { currentPage--; updateTable(); } });
+            nextPageBtn.addEventListener('click', () => { if (currentPage < Math.ceil(filteredRows.length / rowsPerPage)) { currentPage++; updateTable(); } });
+
+            updateTable();
+        });
+    </script>
+{% endblock %}

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevOps Dashboard - Smart Code Editor - {{ filename }}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code&display=swap" rel="stylesheet">
+    
+    <!-- CodeMirror Library -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/theme/material-darker.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/addon/search/matchesonscrollbar.css">
+    
+    <style>
+        :root {
+            --primary-blue: #377DFF;
+            --dark-base: #0D0F17;
+            --darker-bg: #080A10;
+            --light-text: #F8FAFF;
+            --gray-text: #8C93A3;
+            --grid-lines: rgba(255, 255, 255, 0.05);
+            --card-radius: 12px;
+            --search-widget-bg: #1e1e2e;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; overflow: hidden; background: var(--darker-bg); color: var(--light-text); font-family: 'Inter', sans-serif; }
+
+        .editor-layout { display: flex; flex-direction: column; height: 100%; }
+        .main-header { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; height: 60px; background: var(--dark-base); border-bottom: 1px solid var(--grid-lines); flex-shrink: 0; }
+        .logo { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: 700; }
+        .logo i { color: var(--primary-blue); }
+        .header-actions { display: flex; gap: 10px; }
+        .action-btn { background: none; border: 1px solid var(--grid-lines); color: var(--gray-text); padding: 8px 15px; border-radius: 8px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
+        .action-btn:hover { background: var(--primary-blue); color: white; border-color: var(--primary-blue); }
+        
+        .editor-pane { flex-grow: 1; position: relative; display: flex; flex-direction: column; }
+        
+        #search-widget {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: var(--search-widget-bg);
+            border: 1px solid var(--grid-lines);
+            border-radius: var(--card-radius);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            z-index: 10;
+            padding: 10px;
+            width: 340px;
+        }
+
+        #close-search-btn {
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: var(--gray-text);
+            font-size: 1.8rem;
+            cursor: pointer;
+            line-height: 1;
+            padding: 2px;
+        }
+        #close-search-btn:hover { color: var(--light-text); }
+
+        .search-row, .replace-row { display: flex; gap: 8px; align-items: center; }
+        .replace-row { margin-top: 10px; }
+        .search-row input, .replace-row input { flex-grow: 1; padding: 8px; background: #2a2f45; border: 1px solid var(--grid-lines); color: white; border-radius: 6px; }
+        .search-row input:focus, .replace-row input:focus { outline: none; border-color: var(--primary-blue); }
+        .search-btn { background: none; border: none; color: var(--gray-text); font-size: 1.1rem; cursor: pointer; padding: 5px; }
+        .search-btn:hover { color: var(--light-text); }
+        .match-counter { font-size: 0.8rem; color: var(--gray-text); margin-left: 5px; }
+        #toggle-replace-btn { transform: rotate(0deg); transition: transform 0.3s ease; }
+        #toggle-replace-btn.active { transform: rotate(45deg); }
+        
+        #replace-controls { display: none; }
+        .replace-actions { display: flex; gap: 5px; }
+        .replace-actions button { flex-grow: 1; padding: 8px; border-radius: 6px; border: 1px solid var(--grid-lines); background: rgba(255, 255, 255, 0.05); color: var(--gray-text); }
+
+        #editor-container { flex-grow: 1; position: relative; }
+        .CodeMirror { position: absolute; top: 0; left: 0; width: 100%; height: 100%; font-family: 'Fira Code', monospace; background: var(--dark-base); }
+        .cm-matchhighlight { background: rgba(255, 255, 0, 0.2); }
+
+        .status-bar { padding: 8px 15px; background: var(--dark-base); border-top: 1px solid var(--grid-lines); font-size: 0.8rem; color: var(--gray-text); }
+        
+        @media (max-width: 768px) {
+            .header-actions .action-btn span { display: none; }
+            .action-btn { padding: 8px 12px; }
+            #search-widget { width: calc(100% - 30px); right: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="editor-layout">
+        <header class="main-header">
+            <div class="logo">
+                <i class="fas fa-file-alt"></i>
+                <span>{{ filename }}</span>
+            </div>
+            <div class="header-actions">
+                <button id="search-btn" class="action-btn" title="Search"><i class="fas fa-search"></i><span> Search</span></button>
+                <button id="save-btn" class="action-btn" title="Save"><i class="fas fa-save"></i><span> Save</span></button>
+                <button id="exit-btn" class="action-btn" title="Exit Editor"><i class="fas fa-times"></i><span> Exit</span></button>
+            </div>
+        </header>
+
+        <main class="editor-pane">
+            <div id="editor-container"></div>
+            <div class="status-bar">
+                <span id="line-col-status">Ln 1, Col 1</span>
+            </div>
+        </main>
+        
+        <div id="search-widget" style="display: none;">
+            <button id="close-search-btn" title="Close Search">&times;</button>
+            <div class="search-row">
+                <button id="toggle-replace-btn" class="search-btn" title="Toggle Replace">+</button>
+                <input type="text" id="find-input" placeholder="Find">
+                <button id="find-prev-btn" class="search-btn" title="Previous Match"><i class="fas fa-arrow-up"></i></button>
+                <button id="find-next-btn" class="search-btn" title="Next Match"><i class="fas fa-arrow-down"></i></button>
+                <span class="match-counter" id="match-counter">0/0</span>
+            </div>
+            <div id="replace-controls">
+                 <div class="replace-row">
+                    <input type="text" id="replace-input" placeholder="Replace with...">
+                    <div class="replace-actions">
+                        <button id="replace-btn" title="Replace Current">Replace</button>
+                        <button id="replace-all-btn" title="Replace All">All</button>
+                    </div>
+                 </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/mode/htmlmixed/htmlmixed.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/addon/search/search.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/addon/search/searchcursor.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/addon/search/matchesonscrollbar.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/addon/scroll/annotatescrollbar.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const editorContainer = document.getElementById('editor-container');
+            const lineColStatus = document.getElementById('line-col-status');
+            const filenameElement = document.querySelector('.logo span');
+            const initialContent = `{{ file_content|escapejs }}`;
+            const filePath = `{{ file_path|escapejs }}`;
+
+            function getMode(filename) {
+                const ext = filename.split('.').pop();
+                switch (ext) {
+                    case 'js': return 'javascript';
+                    case 'py': return 'python';
+                    case 'html': return 'htmlmixed';
+                    case 'css': return 'css';
+                    case 'xml': return 'xml';
+                    default: return null;
+                }
+            }
+
+            const editor = CodeMirror(editorContainer, {
+                value: initialContent,
+                mode: getMode(filenameElement.textContent),
+                theme: 'material-darker',
+                lineNumbers: true,
+                lineWrapping: window.innerWidth <= 768,
+            });
+
+            // --- Search State ---
+            let searchState = {
+                query: null,
+                overlay: null,
+                currentMatchIndex: -1,
+                matches: []
+            };
+            
+            // --- UI Elements ---
+            const searchWidget = document.getElementById('search-widget');
+            const findInput = document.getElementById('find-input');
+            const replaceInput = document.getElementById('replace-input');
+            const matchCounter = document.getElementById('match-counter');
+            
+            // --- Editor and UI Update Functions ---
+            editor.on('cursorActivity', () => {
+                const cursor = editor.getCursor();
+                lineColStatus.textContent = `Ln ${cursor.line + 1}, Col ${cursor.ch + 1}`;
+            });
+
+            function clearSearch() {
+                if (searchState.overlay) {
+                    editor.removeOverlay(searchState.overlay);
+                }
+                searchState = { query: null, overlay: null, currentMatchIndex: -1, matches: [] };
+                updateMatchCounter();
+            }
+            
+            function updateMatchCounter() {
+                if (searchState.matches.length > 0) {
+                    matchCounter.textContent = `${searchState.currentMatchIndex + 1}/${searchState.matches.length}`;
+                } else {
+                    matchCounter.textContent = "0/0";
+                }
+            }
+
+            function startSearch() {
+                clearSearch();
+                const query = findInput.value;
+                if (!query) return;
+
+                searchState.query = new RegExp(query, "gi");
+                
+                searchState.overlay = {
+                    token: function(stream) {
+                        if (stream.match(searchState.query, false)) {
+                            if (stream.string.slice(stream.pos).match(searchState.query)[0] === stream.match(searchState.query)[0]) {
+                               return "matchhighlight";
+                            }
+                            stream.next();
+                        }
+                        while (!stream.eol() && !stream.match(searchState.query, false)) {
+                            stream.next();
+                        }
+                    }
+                };
+                editor.addOverlay(searchState.overlay);
+                
+                const cursor = editor.getSearchCursor(query);
+                while(cursor.findNext()){
+                    searchState.matches.push({from: cursor.from(), to: cursor.to()});
+                }
+
+                if (searchState.matches.length > 0) {
+                    searchState.currentMatchIndex = 0;
+                    navigateToMatch(0);
+                }
+                updateMatchCounter();
+            }
+
+            function navigateToMatch(index) {
+                if (index < 0 || index >= searchState.matches.length) return;
+                const match = searchState.matches[index];
+                editor.setSelection(match.from, match.to);
+                editor.scrollIntoView({ from: match.from, to: match.to }, 100);
+                searchState.currentMatchIndex = index;
+                updateMatchCounter();
+            }
+
+            // --- Toolbar Actions ---
+            document.getElementById('search-btn').addEventListener('click', () => {
+                searchWidget.style.display = 'block';
+                findInput.focus();
+            });
+            document.getElementById('close-search-btn').addEventListener('click', () => {
+                searchWidget.style.display = 'none';
+                clearSearch();
+            });
+            document.getElementById('save-btn').addEventListener('click', () => {
+                const content = editor.getValue();
+                fetch("{% url 'file_edit' project.id %}?file=" + filePath, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `content=${encodeURIComponent(content)}`
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Content saved successfully!');
+                    } else {
+                        alert(`Error saving content: ${data.error}`);
+                    }
+                })
+                .catch(error => alert(`Network error: ${error}`));
+            });
+            document.getElementById('exit-btn').addEventListener('click', () => {
+                window.close(); // Close the current tab/window
+            });
+            
+            // --- Search Widget Actions ---
+            findInput.addEventListener('input', startSearch);
+            document.getElementById('find-next-btn').addEventListener('click', () => {
+                if(searchState.matches.length > 0) navigateToMatch((searchState.currentMatchIndex + 1) % searchState.matches.length);
+            });
+            document.getElementById('find-prev-btn').addEventListener('click', () => {
+                if(searchState.matches.length > 0) navigateToMatch((searchState.currentMatchIndex - 1 + searchState.matches.length) % searchState.matches.length);
+            });
+            
+            const toggleReplaceBtn = document.getElementById('toggle-replace-btn');
+            const replaceControls = document.getElementById('replace-controls');
+            toggleReplaceBtn.addEventListener('click', () => {
+                replaceControls.style.display = replaceControls.style.display === 'block' ? 'none' : 'block';
+                toggleReplaceBtn.classList.toggle('active');
+            });
+
+            document.getElementById('replace-btn').addEventListener('click', () => {
+                if (editor.getSelection() && searchState.matches.length > 0) {
+                    editor.replaceSelection(replaceInput.value);
+                    startSearch(); // Re-run search to update matches
+                }
+            });
+
+            document.getElementById('replace-all-btn').addEventListener('click', () => {
+                const query = findInput.value;
+                const replacement = replaceInput.value;
+                if (!query) return;
+
+                const cursor = editor.getSearchCursor(query);
+                let count = 0;
+                while(cursor.findNext()) {
+                    cursor.replace(replacement);
+                    count++;
+                }
+                if(count > 0) alert(`Replaced ${count} instance(s).`);
+                clearSearch();
+            });
+
+            // --- Initial Load ---
+            editor.refresh();
+            window.addEventListener('resize', () => {
+                editor.setOption('lineWrapping', window.innerWidth <= 768);
+                editor.refresh();
+            });
+        });
+    </script>
+</body>
+</html>

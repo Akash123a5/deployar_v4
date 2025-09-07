@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Funds Added Successfully</title>
+  <style>
+    @media only screen and (max-width:600px){.container{width:100% !important}.px{padding-left:16px !important;padding-right:16px !important}.btn{display:block !important;width:100% !important}.h1{font-size:22px !important;line-height:28px !important}}
+    .text-success{color:#208b3a !important}
+    .badge{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;line-height:18px}
+    .badge--success{background:#e8f6ee;color:#208b3a}
+    .logo{font-weight:700;font-size:20px;letter-spacing:.4px;color:#fff;text-decoration:none}
+    @media (prefers-color-scheme: dark){body,.card{background:#0b0f17 !important;color:#e6f0ff !important}.muted{color:#9bb1d6 !important}.btn{background:#28c76f !important}.divider{border-color:#1e2a40 !important}}
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#f3f6fb;color:#0b1a33;font-family:Segoe UI, Roboto, Helvetica, Arial, sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  <tr><td align="center" style="padding:24px;">
+    <table role="presentation" width="600" class="container card" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(11,26,51,0.08);">
+      <tr>
+        <td style="background:#008080;padding:20px 24px;color:#fff;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td align="left"><a href="https://deployar.com" class="logo">Deployar</a></td>
+              <td align="right" style="font-size:12px;color:#dfe9ff;">Add Funds</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td class="px" style="padding:28px;">
+          <h1 class="h1" style="margin:0 0 8px;font-size:24px;">Funds Added Successfully <span class="badge badge--success">Success</span></h1>
+          <p style="margin:0 0 12px;" class="text-success">Hi {{user_name}}, your wallet has been credited.</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#f7f9fd;border-radius:12px;padding:12px;">
+            <tr><td style="padding:6px 8px;color:#496581;">Amount</td><td align="right" style="padding:6px 8px;" class="text-success"><strong>{{amount}}</strong></td></tr>
+            <tr><td style="padding:6px 8px;color:#496581;">Transaction ID</td><td align="right" style="padding:6px 8px;color:#0b1a33;font-weight:600;">{{transaction_id}}</td></tr>
+            <tr><td style="padding:6px 8px;color:#496581;">Date</td><td align="right" style="padding:6px 8px;color:#0b1a33;font-weight:600;">{{date}}</td></tr>
+          </table>
+          <div class="divider" style="border-top:1px solid #e4ecf7;margin:24px 0;"></div>
+          <a class="btn" href="{{wallet_url}}" style="background:#008080;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600;display:inline-block;">View Wallet</a>
+        </td>
+      </tr>
+      <tr>
+        <td style="background:#f7f9fd;padding:16px 24px;color:#61758a;font-size:12px;">Questions? Contact support. © {{year}} Deployar</td>
+      </tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

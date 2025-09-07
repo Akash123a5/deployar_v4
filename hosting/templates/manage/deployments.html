@@ -1,0 +1,78 @@
+
+{% extends 'manage/base_manage.html' %}
+
+{% block title %}Deployments - {{ project.name }}{% endblock %}
+
+{% block style %}
+<style>
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+    .page-title { font-size: 1.8rem; font-weight: 700; color: var(--light-text); }
+    .page-title span { color: var(--primary-blue); }
+    .tabs { display: flex; border-bottom: 1px solid var(--grid-lines); margin-bottom: 30px; overflow-x: auto; }
+    .tab-btn { background: none; border: none; color: var(--gray-text); padding: 15px 25px; cursor: pointer; transition: var(--transition); font-weight: 600; font-size: 1rem; border-bottom: 2px solid transparent; white-space: nowrap; text-decoration: none; }
+    .tab-btn.active { color: var(--primary-blue); border-bottom-color: var(--primary-blue); }
+    .action-btn { padding: 10px 20px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 8px; }
+    .action-btn:hover { background: var(--secondary-cyan); color: var(--dark-base); }
+    
+    .deployment-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 30px; }
+    .summary-card { backg round: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+    .summary-card .card-title { display: flex; align-items: center; gap: 10px; color: var(--gray-text); margin-bottom: 10px; }
+    .summary-card .card-value { font-size: 2.5rem; font-weight: 700; color: var(--light-text); }
+    
+    .section { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }
+    .section-title { font-size: 1.2rem; font-weight: 600; display: flex; align-items: center; gap: 10px; margin: 0; }
+    .section-title i { color: var(--primary-blue); }
+
+    .table-wrapper { overflow-x: auto; }
+    .deployment-table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    .deployment-table th, .deployment-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--grid-lines); }
+    .deployment-table thead { background-color: rgba(255,255,255,0.02); }
+    .deployment-table th { color: var(--gray-text); font-size: 0.9rem; font-weight: 500; }
+    .deployment-table tbody tr { transition: background-color 0.2s; cursor: pointer; }
+    .deployment-table tbody tr:hover { background-color: rgba(55, 125, 255, 0.05); }
+    
+    .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .status-success { background: rgba(76, 175, 80, 0.15); color: var(--success-green); }
+    .status-failed { background: rgba(244, 67, 54, 0.15); color: var(--error-red); }
+    .commit-hash { font-family: monospace; color: var(--secondary-cyan); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Project Deployments: <span>{{ project.name }}</span></h1>
+    <button class="action-btn" id="deploy-now-btn"><i class="fas fa-rocket"></i> Deploy Now</button>
+</div>
+<div class="tabs">
+    <a href="{% url 'manage_project' project.id %}?section=overview" class="tab-btn {% if section == 'overview' %}active{% endif %}">Overview</a>
+    <a href="{% url 'manage_project' project.id %}?section=deployments" class="tab-btn {% if section == 'deployments' %}active{% endif %}">Deployments</a>
+    <a href="{% url 'file_manager' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'file_manager' %}active{% endif %}">File Manager</a>
+    <a href="{% url 'manage_project' project.id %}?section=database" class="tab-btn {% if section == 'database' %}active{% endif %}">Database</a>
+    <a href="{% url 'project_terminal' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'project_terminal' %}active{% endif %}">Terminal</a>
+    <a href="{% url 'install_requirements' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'install_requirements' %}active{% endif %}">Install Package</a>
+    <a href="{% url 'manage_project' project.id %}?section=settings" class="tab-btn {% if section == 'settings' %}active{% endif %}">Settings</a>
+</div>
+
+<div class="deployment-summary">
+    <div class="summary-card"><div class="card-title"><i class="fas fa-history"></i><span>Total Deployments</span></div><div class="card-value">58</div></div>
+    <div class="summary-card"><div class="card-title"><i class="fas fa-check-circle"></i><span>Successful</span></div><div class="card-value">55</div></div>
+    <div class="summary-card"><div class="card-title"><i class="fas fa-times-circle"></i><span>Failed</span></div><div class="card-value">3</div></div>
+</div>
+
+<div class="section">
+    <div class="section-header">
+        <h2 class="section-title"><i class="fas fa-stream"></i> Deployment History</h2>
+    </div>
+    <div class="table-wrapper">
+        <table class="deployment-table">
+            <thead><tr><th>Deployment ID</th><th>Commit</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+                <tr data-id="1"><td>#dpl-1a2b3c</td><td class="commit-hash">a1b2c3d</td><td><span class="status-badge status-success">Success</span></td><td>2 hours ago</td></tr>
+                <tr data-id="2"><td>#dpl-4e5f6g</td><td class="commit-hash">e4f5g6h</td><td><span class="status-badge status-failed">Failed</span></td><td>8 hours ago</td></tr>
+                <tr data-id="3"><td>#dpl-7h8i9j</td><td class="commit-hash">h7i8j9k</td><td><span class="status-badge status-success">Success</span></td><td>1 day ago</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock content %}

@@ -1,0 +1,177 @@
+{% extends 'manage/base_manage.html' %}
+
+{% block title %}Manage Project{% endblock %}
+
+{% block style %}
+<style>
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+    .page-title { font-size: 1.8rem; font-weight: 700; color: var(--light-text); }
+    .page-title span { color: var(--primary-blue); }
+    .tabs { display: flex; border-bottom: 1px solid var(--grid-lines); margin-bottom: 30px; overflow-x: auto; }
+    .tab-btn { background: none; border: none; color: var(--gray-text); padding: 15px 25px; cursor: pointer; transition: var(--transition); font-weight: 600; font-size: 1rem; border-bottom: 2px solid transparent; white-space: nowrap; text-decoration: none; }
+    .tab-btn.active { color: var(--primary-blue); border-bottom-color: var(--primary-blue); }
+
+    .overview-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 20px; }
+    .section { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+    .section-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+    .section-title i { color: var(--primary-blue); }
+    
+    .project-info-card { grid-column: span 12; display: flex; flex-direction: column; gap: 15px; }
+    .info-item { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .info-label { color: var(--gray-text); }
+    .info-value { font-weight: 600; text-align: right; }
+    .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; }
+    .status-running { background: rgba(76, 175, 80, 0.15); color: var(--success-green); }
+    .status-stopped { background: rgba(244, 67, 54, 0.15); color: var(--error-red); }
+    .project-control-btn { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: none; font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+    #start-stop-btn.start { background: var(--success-green); color: white; }
+    #start-stop-btn.stop { background: var(--error-red); color: white; }
+
+    .resource-usage { grid-column: span 12; }
+    .resource-item { margin-bottom: 15px; }
+    .resource-item:last-child { margin-bottom: 0; }
+    .resource-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+    .progress-bar { width: 100%; background-color: #2a2f45; border-radius: 5px; height: 8px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--primary-blue); border-radius: 5px; }
+
+    .quick-actions { grid-column: span 12; }
+    .action-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 15px; }
+    .action-card { background: #1A1C29; padding: 20px; border-radius: 12px; text-align: center; cursor: pointer; transition: var(--transition); display: flex; flex-direction: column; align-items: center; justify-content: center; text-decoration: none; color: var(--light-text);}
+    .action-card:hover { transform: translateY(-5px); background: var(--primary-blue); }
+    .action-card i { font-size: 1.5rem; margin-bottom: 12px; }
+    .action-card span { font-size: 0.9rem; }
+
+    .table-wrapper { overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--grid-lines); }
+    
+    #toast-container { position: fixed; top: 85px; right: 20px; z-index: 1001; }
+    .toast { background: linear-gradient(145deg, rgba(20, 22, 30, 0.95), rgba(13, 15, 23, 0.95)); backdrop-filter: blur(10px); border: 1px solid var(--grid-lines); border-left: 4px solid var(--success-green); border-radius: 8px; padding: 15px; min-width: 300px; box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4); display: flex; align-items: center; gap: 15px; animation: slideInRight 0.5s ease forwards; }
+    .toast.error { border-left-color: var(--error-red); }
+    .toast.error .toast-icon { color: var(--error-red); }
+    .toast.closing { animation: fadeOutRight 0.5s ease forwards; }
+    .toast-icon { font-size: 1.5rem; }
+    .toast-title { font-weight: 700; margin-bottom: 4px; }
+    .toast-message { font-size: 0.9rem; color: var(--gray-text); }
+    .toast-progress { position: absolute; bottom: 0; left: 0; height: 3px; animation: progress 3s linear forwards; }
+    .toast.success .toast-progress { background-color: var(--success-green); }
+    .toast.error .toast-progress { background-color: var(--error-red); }
+    @keyframes slideInRight { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes fadeOutRight { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+    @keyframes progress { from { width: 100%; } to { width: 0%; } }
+
+    /* Responsive */
+    @media (min-width: 993px) { .resource-usage { grid-column: span 7; } .quick-actions { grid-column: span 5; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-area">
+    <div class="page-header">
+        <h1 class="page-title">Manage Project: <span>{{ project.name }}</span></h1>
+    </div>
+    <div class="tabs">
+        <a href="{% url 'manage_project' project.id %}?section=overview" class="tab-btn {% if section == 'overview' %}active{% endif %}">Overview</a>
+        <a href="{% url 'manage_project' project.id %}?section=deployments" class="tab-btn {% if section == 'deployments' %}active{% endif %}">Deployments</a>
+        <a href="{% url 'file_manager' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'file_manager' %}active{% endif %}">File Manager</a>
+        <a href="{% url 'manage_project' project.id %}?section=database" class="tab-btn {% if section == 'database' %}active{% endif %}">Database</a>
+        <a href="{% url 'project_terminal' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'project_terminal' %}active{% endif %}">Terminal</a>
+        <a href="{% url 'install_requirements' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'install_requirements' %}active{% endif %}">Install Package</a>
+        <a href="{% url 'manage_project' project.id %}?section=settings" class="tab-btn {% if section == 'settings' %}active{% endif %}">Settings</a>
+    </div>
+
+    <div class="overview-grid">
+        <div class="section project-info-card">
+            <div class="info-item"><span class="info-label">Project Name</span><span class="info-value">{{ project.name }}</span></div>
+            <div class="info-item"><span class="info-label">Domain</span><span class="info-value">{{ project.subdomain }}.{{ project.domain.domain }}</span></div>
+            <div class="info-item"><span class="info-label">Status</span><span id="project-status" class="status-badge {% if project.status == 'active' %}status-running{% else %}status-stopped{% endif %}">{% if project.status == 'active' %}Running{% else %}Stopped{% endif %}</span></div>
+            <button id="start-stop-btn" class="project-control-btn {% if project.status == 'active' %}stop{% else %}start{% endif %}">{% if project.status == 'active' %}Stop Project{% else %}Start Project{% endif %}</button>
+        </div>
+        <div class="section resource-usage">
+            <h2 class="section-title">Resource Usage</h2>
+            <div class="resource-item">
+                <div class="resource-header"><span>CPU</span><span>1 Core of 2 Cores</span></div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 50%;"></div></div>
+            </div>
+            <div class="resource-item">
+                <div class="resource-header"><span>Memory</span><span>1.2 GB of 2 GB</span></div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 60%; background: var(--secondary-cyan);"></div></div>
+            </div>
+            <div class="resource-item">
+                <div class="resource-header"><span>Storage</span><span>15 GB of 25 GB</span></div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 60%; background: var(--accent-pink);"></div></div>
+            </div>
+        </div>
+        <div class="section quick-actions">
+            <h2 class="section-title">Quick Actions</h2>
+            <div class="action-list">
+                <a href="{% url 'manage_project' project.id %}?section=deployments" class="action-card"><i class="fas fa-rocket"></i><span>Deploy Now</span></a>
+                <a href="{% url 'file_manager' project.id %}" class="action-card"><i class="fas fa-folder"></i><span>File Manager</span></a>
+                <a href="{% url 'manage_project' project.id %}?section=database" class="action-card"><i class="fas fa-database"></i><span>Database</span></a>
+            </div>
+        </div>
+        <div class="section" style="grid-column: span 12;">
+            <h2 class="section-title">Recent Deployments</h2>
+            <div class="table-wrapper"><table class="data-table"><thead><tr><th>ID</th><th>Status</th><th>Date</th></tr></thead><tbody><tr><td>#dpl-1a2b3c</td><td><span class="status-badge status-running">Success</span></td><td>2 hours ago</td></tr></tbody></table></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Toast Notification
+    const toastContainer = document.getElementById('toast-container');
+    function showToast(title, message, type = 'success', duration = 3000) {
+        const toast = document.createElement('div');
+        toast.classList.add('toast', type);
+        const iconClass = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+        toast.innerHTML = `<div class="toast-icon"><i class="fas ${iconClass}"></i></div><div><div class="toast-title">${title}</div><div class="toast-message">${message}</div></div><div class="toast-progress"></div>`;
+        toastContainer.appendChild(toast);
+        setTimeout(() => { toast.classList.add('closing'); toast.addEventListener('animationend', () => toast.remove()); }, duration);
+    }
+
+    // Overview Tab Logic
+    const startStopBtn = document.getElementById('start-stop-btn');
+    const projectStatus = document.getElementById('project-status');
+    startStopBtn.addEventListener('click', () => {
+        const isStopping = startStopBtn.classList.contains('stop');
+        const url = isStopping ? "{% url 'stop_project' project.id %}" : "{% url 'start_project' project.id %}";
+        
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                if (isStopping) {
+                    startStopBtn.classList.remove('stop');
+                    startStopBtn.classList.add('start');
+                    startStopBtn.textContent = 'Start Project';
+                    projectStatus.textContent = 'Stopped';
+                    projectStatus.className = 'status-badge status-stopped';
+                    showToast('Success', 'Project stopped successfully.');
+                } else {
+                    startStopBtn.classList.remove('start');
+                    startStopBtn.classList.add('stop');
+                    startStopBtn.textContent = 'Stop Project';
+                    projectStatus.textContent = 'Running';
+                    projectStatus.className = 'status-badge status-running';
+                    showToast('Success', 'Project started successfully.');
+                }
+            } else {
+                showToast('Error', data.error || 'An unknown error occurred.', 'error');
+            }
+        })
+        .catch(error => {
+            showToast('Error', 'Could not connect to the server.', 'error');
+        });
+    });
+});
+</script>
+{% endblock %}

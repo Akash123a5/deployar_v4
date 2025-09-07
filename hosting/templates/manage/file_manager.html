@@ -1,0 +1,632 @@
+{% extends 'manage/base_manage.html' %}
+
+{% block title %}File Manager - {{ project.name }}{% endblock %}
+
+{% block style %}
+<style>
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+    .page-title { font-size: 1.8rem; font-weight: 700; color: var(--light-text); }
+    .page-title span { color: var(--primary-blue); }
+    .tabs { display: flex; border-bottom: 1px solid var(--grid-lines); margin-bottom: 30px; overflow-x: auto; }
+    .tab-btn { background: none; border: none; color: var(--gray-text); padding: 15px 25px; cursor: pointer; transition: var(--transition); font-weight: 600; font-size: 1rem; border-bottom: 2px solid transparent; white-space: nowrap; text-decoration: none; }
+    .tab-btn.active { color: var(--primary-blue); border-bottom-color: var(--primary-blue); }
+    .hidden { display: none !important; }
+
+    .file-manager-container { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); height: calc(100vh - 230px); display: flex; flex-direction: column; }
+    .fm-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid var(--grid-lines); flex-shrink: 0; flex-wrap: wrap; gap: 10px; }
+    .fm-path { display: flex; align-items: center; gap: 10px; margin-right: 10px; }
+    .fm-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .action-btn { padding: 8px 15px; border-radius: 8px; border: 1px solid var(--grid-lines); background: rgba(255, 255, 255, 0.05); color: var(--gray-text); font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 8px; }
+    .action-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); border-color: var(--primary-blue); color: var(--light-text); }
+    .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .fm-body { flex-grow: 1; overflow: auto; }
+    .file-table { width: 100%; border-collapse: collapse; }
+    .file-table th { background: rgba(255,255,255,0.02); padding: 12px 20px; text-align: left; color: var(--gray-text); font-weight: 500; position: sticky; top: 0; }
+    .file-table td { padding: 12px 20px; border-top: 1px solid var(--grid-lines); }
+    .file-table tbody tr { cursor: pointer; transition: background-color 0.2s; }
+    .file-table tbody tr.selected, .file-table tbody tr:hover { background-color: rgba(55, 125, 255, 0.05); }
+    .file-item { display: flex; align-items: center; gap: 10px; }
+    .file-item i { color: var(--secondary-cyan); font-size: 1.2rem; }
+    .file-item .fa-folder { color: var(--primary-blue); }
+    .file-item .fa-file-archive { color: #FFC107; }
+    .file-item .fa-file-code { color: #4CAF50; }
+    .file-item .fa-file-image { color: #FF4081; }
+    .file-item .fa-file-audio { color: #7C4DFF; }
+    .file-item .fa-file-video { color: #FF5252; }
+    .file-item .fa-file-pdf { color: #F44336; }
+    .file-item .fa-file { color: var(--gray-text); }
+    .file-item a, .file-item span { color: var(--light-text); text-decoration: none; } /* Ensure folder/file names are white */
+
+    #context-menu { position: fixed; background: var(--dark-base); border: 1px solid var(--grid-lines); border-radius: 8px; box-shadow: 0 5px 20px rgba(0,0,0,0.3); z-index: 1000; display: none; padding: 5px; min-width: 200px; }
+    .context-menu-item { background: none; border: none; color: var(--light-text); padding: 10px 15px; width: 100%; text-align: left; cursor: pointer; border-radius: 6px; display: flex; align-items: center; gap: 10px; }
+    .context-menu-item:hover { background: var(--primary-blue); }
+    .context-menu-item.disabled { color: var(--gray-text); cursor: not-allowed; }
+    .context-menu-item.disabled:hover { background: none; }
+
+    #editor-view { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--dark-base); z-index: 1002; display: none; flex-direction: column; }
+    .editor-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: var(--darker-bg); border-bottom: 1px solid var(--grid-lines); }
+    .editor-filename { font-weight: 600; }
+    .editor-actions button { background: var(--primary-blue); color: white; padding: 8px 15px; }
+    #editor-container { flex-grow: 1; display: flex; }
+    #line-numbers { background: #1e1e2e; padding: 10px; text-align: right; color: var(--gray-text); font-family: monospace; line-height: 1.5; width: 50px; overflow: hidden; }
+    #editor { flex-grow: 1; background: #1e1e2e; color: white; border: none; padding: 10px; resize: none; font-family: monospace; line-height: 1.5; }
+    #editor:focus { outline: none; }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 1001; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+    .modal-overlay.active { opacity: 1; pointer-events: auto; }
+    .modal-content { background: var(--dark-base); border-radius: var(--card-radius); width: 90%; max-width: 500px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform: scale(0.9); transition: transform 0.3s ease; }
+    .modal-overlay.active .modal-content { transform: scale(1); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid var(--grid-lines); }
+    .modal-header h2 { margin: 0; font-size: 1.25rem; }
+    .modal-body { overflow-y: auto; padding: 20px; max-height: 70vh; }
+    .close-btn { background: none; border: none; color: var(--gray-text); font-size: 1.8rem; cursor: pointer; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); }
+    .form-group input { width: 100%; padding: 12px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); }
+    .form-actions { text-align: right; margin-top: 10px; }
+    .form-btn { padding: 10px 25px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-weight: 600; cursor: pointer; }
+    .permissions-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; text-align: center; }
+    .permission-group label { display: flex; flex-direction: column; gap: 8px; }
+    .permission-group input { margin-right: 5px; }
+    .toggle-setting { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; }
+    .toggle-switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #2a2f45; transition: .4s; border-radius: 28px; }
+    .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+    input:checked + .slider { background-color: var(--primary-blue); }
+    input:checked + .slider:before { transform: translateX(22px); }
+
+    #toast-container { position: fixed; top: 85px; right: 20px; z-index: 2000; }
+    .toast { background: linear-gradient(145deg, rgba(20, 22, 30, 0.95), rgba(13, 15, 23, 0.95)); backdrop-filter: blur(10px); border: 1px solid var(--grid-lines); border-left: 4px solid var(--success-green); border-radius: 8px; padding: 15px; min-width: 300px; box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4); display: flex; align-items: center; gap: 15px; opacity: 0; transform: translateX(100%); transition: all 0.5s ease; }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.closing { opacity: 0; transform: translateX(100%); }
+    .toast-icon { font-size: 1.5rem; color: var(--success-green); }
+    .toast-message { font-size: 0.95rem; }
+    
+    /* Copy Modal */
+    .copy-modal .path-suggestions { margin-top: 10px; background: #1A1C29; border-radius: 8px; padding: 10px; max-height: 200px; overflow-y: auto; }
+    .copy-modal .path-suggestion { padding: 8px; cursor: pointer; border-radius: 4px; }
+    .copy-modal .path-suggestion:hover { background: rgba(55, 125, 255, 0.1); }
+    
+    @media (max-width: 768px) { 
+        .fm-header { flex-direction: column; align-items: flex-start; }
+        .fm-path { width: 100%; margin-bottom: 10px; }
+        .fm-actions { width: 100%; justify-content: space-between; }
+        .action-btn span { display: none; }
+        .action-btn { padding: 8px 12px; }
+        .file-table th, .file-table td { padding: 10px 15px; }
+        .file-item span { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
+    @media (max-width: 480px) {
+        .action-btn { padding: 8px; }
+        .file-table th:nth-child(2), .file-table td:nth-child(2),
+        .file-table th:nth-child(3), .file-table td:nth-child(3) { display: none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">File Manager: <span>{{ project.name }}</span></h1>
+</div>
+<div class="tabs">
+    <a href="{% url 'manage_project' project.id %}?section=overview" class="tab-btn {% if request.GET.section == 'overview' %}active{% endif %}">Overview</a>
+    <a href="{% url 'manage_project' project.id %}?section=deployments" class="tab-btn {% if request.GET.section == 'deployments' %}active{% endif %}">Deployments</a>
+    <a href="{% url 'file_manager' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'file_manager' %}active{% endif %}">File Manager</a>
+    <a href="{% url 'manage_project' project.id %}?section=database" class="tab-btn {% if request.GET.section == 'database' %}active{% endif %}">Database</a>
+    <a href="{% url 'project_terminal' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'project_terminal' %}active{% endif %}">Terminal</a>
+    <a href="{% url 'install_requirements' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'install_requirements' %}active{% endif %}">Install Package</a>
+    <a href="{% url 'manage_project' project.id %}?section=settings" class="tab-btn {% if request.GET.section == 'settings' %}active{% endif %}">Settings</a>
+</div>
+
+<div class="file-manager-container">
+    <div class="fm-header">
+        <div class="fm-path">
+            <a href="{% url 'file_manager' project.id %}?path={{ parent_path }}" class="action-btn" id="back-btn" {% if not current_path %}disabled{% endif %}><i class="fas fa-arrow-left"></i></a>
+            <span id="current-path">/{{ current_path }}</span>
+        </div>
+        <div class="fm-actions">
+            <button class="action-btn" id="new-file-btn"><i class="fas fa-file-plus"></i><span>New File</span></button>
+            <button class="action-btn" id="new-folder-btn"><i class="fas fa-folder-plus"></i><span>New Folder</span></button>
+            <label for="file-upload" class="action-btn"><i class="fas fa-upload"></i><span>Upload</span></label>
+            <input type="file" id="file-upload" style="display: none;" multiple>
+            <button class="action-btn" id="download-btn" disabled><i class="fas fa-download"></i><span>Download</span></button>
+            <button class="action-btn" id="delete-btn" disabled><i class="fas fa-trash-alt"></i><span>Delete</span></button>
+            <button class="action-btn" id="compress-btn" disabled><i class="fas fa-file-archive"></i><span>Compress</span></button>
+            <button class="action-btn" id="settings-btn"><i class="fas fa-cog"></i><span>Settings</span></button>
+        </div>
+    </div>
+    <div class="fm-body">
+        <table class="file-table">
+            <thead><tr><th>Name</th><th>Size</th><th>Modified</th><th>Permissions</th></tr></thead>
+            <tbody id="file-list">
+                {% for item in items %}
+                <tr data-name="{{ item.name }}" data-is-dir="{{ item.is_dir|lower }}" data-is-zip="{{ item.is_zip|lower }}">
+                    <td>
+                        <div class="file-item">
+                            <i class="fas {% if item.is_dir %}fa-folder{% elif item.is_zip %}fa-file-archive{% else %}fa-file{% endif %}"></i>
+                            {% if item.is_dir %}
+                                <a href="{% url 'file_manager' project.id %}?path={{ current_path }}{% if current_path %}/{% endif %}{{ item.name }}">{{ item.name }}</a>
+                            {% else %}
+                                <span>{{ item.name }}</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td>{% if item.size %}{{ item.size|filesizeformat }}{% else %}-{% endif %}</td>
+                    <td>{{ item.modified }}</td>
+                    <td>{{ item.permission }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="context-menu"></div>
+<div id="editor-view" class="hidden">
+    <div class="editor-header">
+        <span id="editor-filename"></span>
+        <div class="editor-actions"><button class="action-btn" id="save-editor-btn">Save & Close</button></div>
+    </div>
+    <div id="editor-container">
+        <div id="line-numbers">1</div>
+        <textarea id="editor"></textarea>
+    </div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="promptModal"><div class="modal-content" style="max-width: 400px;"><div class="modal-header"><h2 id="prompt-title"></h2><button class="close-btn" data-modal="promptModal">&times;</button></div><div class="modal-body"><form id="prompt-form"><div class="form-group"><label id="prompt-label"></label><input type="text" id="prompt-input" required></div><div class="form-actions"><button type="submit" class="form-btn">Confirm</button></div></form></div></div></div>
+<div class="modal-overlay" id="permissionsModal"><div class="modal-content"><div class="modal-header"><h2>Permissions for <span id="permissions-filename"></span></h2><button class="close-btn" data-modal="permissionsModal">&times;</button></div><div class="modal-body"><form id="permissions-form"><div class="permissions-grid"><div><h3>Owner</h3><label><input type="checkbox" data-perm="owner-r"> Read</label><label><input type="checkbox" data-perm="owner-w"> Write</label><label><input type="checkbox" data-perm="owner-x"> Execute</label></div><div><h3>Group</h3><label><input type="checkbox" data-perm="group-r"> Read</label><label><input type="checkbox" data-perm="group-w"> Write</label><label><input type="checkbox" data-perm="group-x"> Execute</label></div><div><h3>Public</h3><label><input type="checkbox" data-perm="public-r"> Read</label><label><input type="checkbox" data-perm="public-w"> Write</label><label><input type="checkbox" data-perm="public-x"> Execute</label></div></div><div class="form-actions"><button type="submit" class="form-btn">Set Permissions</button></div></form></div></div></div>
+<div class="modal-overlay" id="settingsModal"><div class="modal-content" style="max-width: 400px;"><div class="modal-header"><h2>Settings</h2><button class="close-btn" data-modal="settingsModal">&times;</button></div><div class="modal-body"><div class="toggle-setting"><label for="show-hidden-files">Show Hidden Files</label><label class="toggle-switch"><input type="checkbox" id="show-hidden-files"><span class="slider"></span></label></div></div></div></div>
+<div class="modal-overlay" id="copyModal"><div class="modal-content copy-modal" style="max-width: 500px;"><div class="modal-header"><h2>Copy Files</h2><button class="close-btn" data-modal="copyModal">&times;</button></div><div class="modal-body"><form id="copy-form"><div class="form-group"><label>Destination Path</label><input type="text" id="destination-path" required value="/"><div class="path-suggestions" id="path-suggestions"><div class="path-suggestion" data-path="/">/ (Root)</div><div class="path-suggestion" data-path="/public">/public</div><div class="path-suggestion" data-path="/src">/src</div></div></div><div class="form-actions"><button type="submit" class="form-btn">Copy</button></div></form></div></div></div>
+
+<div id="toast-container"></div>
+{% endblock %}
+
+{% block script %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const toastContainer = document.getElementById('toast-container');
+        function showToast(message, type = 'success', duration = 3000) {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            const iconClass = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+            toast.innerHTML = `<div class="toast-icon"><i class="fas ${iconClass}"></i></div><span class="toast-message">${message}</span>`;
+            toastContainer.appendChild(toast);
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.add('closing');
+                setTimeout(() => toast.remove(), 500);
+            }, duration);
+        }
+
+        let selectedItems = new Set(); // Stores names of selected items
+        let currentPath = "{{ current_path }}";
+        const fileListBody = document.getElementById('file-list');
+        const contextMenu = document.getElementById('context-menu');
+        const editorView = document.getElementById('editor-view');
+        const editorTextarea = document.getElementById('editor');
+        const lineNumbers = document.getElementById('line-numbers');
+        const backBtn = document.getElementById('back-btn');
+
+        function updateActionButtons() {
+            const selected = selectedItems.size > 0;
+            document.getElementById('download-btn').disabled = !selected;
+            document.getElementById('delete-btn').disabled = !selected;
+            document.getElementById('compress-btn').disabled = !selected;
+            // document.getElementById('copy-btn').disabled = !selected; // Removed as per request
+        }
+
+        function clearSelections() {
+            selectedItems.clear();
+            document.querySelectorAll('#file-list tr').forEach(row => {
+                row.classList.remove('selected');
+            });
+        }
+
+        function selectItem(name, row) {
+            selectedItems.add(name);
+            row.classList.add('selected');
+        }
+
+        function toggleFileSelection(name, row) {
+            if (selectedItems.has(name)) {
+                selectedItems.delete(name);
+                row.classList.remove('selected');
+            } else {
+                selectedItems.add(name);
+                row.classList.add('selected');
+            }
+            updateActionButtons();
+        }
+
+        // Event listener for file/folder clicks
+        fileListBody.addEventListener('click', (e) => {
+            const row = e.target.closest('tr');
+            if (!row || row.dataset.name === '..') return; // Ignore parent directory link
+            
+            const itemName = row.dataset.name;
+
+            if (e.ctrlKey || e.metaKey) {
+                toggleFileSelection(itemName, row);
+            } else {
+                clearSelections();
+                selectItem(itemName, row);
+            }
+            updateActionButtons();
+        });
+
+        // Double click to navigate or open editor
+        fileListBody.addEventListener('dblclick', (e) => {
+            const row = e.target.closest('tr');
+            if (!row) return;
+
+            const itemName = row.dataset.name;
+            const isDir = row.dataset.isDir === 'true';
+
+            if (itemName === '..') {
+                window.location.href = "{% url 'file_manager' project.id %}?path={{ parent_path }}";
+            } else if (isDir) {
+                const newPath = currentPath ? `${currentPath}/${itemName}` : itemName;
+                window.location.href = "{% url 'file_manager' project.id %}?path=" + newPath;
+            } else {
+                    // Open editor in a new tab (smart editor)
+                const newPath = currentPath ? `${currentPath}/${itemName}` : itemName;
+                window.open("{% url 'file_edit' project.id %}?file=" + newPath, '_blank');
+            }
+        });
+
+        // Context menu
+        fileListBody.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const row = e.target.closest('tr');
+            if (!row || row.dataset.name === '..') return;
+
+            const itemName = row.dataset.name;
+            const isDir = row.dataset.isDir === 'true';
+            const isZip = row.dataset.isZip === 'true';
+            const isImage = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.svg'].some(ext => itemName.toLowerCase().endsWith(ext));
+            const isTextFile = !isDir && !isImage; // Simplified check for editability
+
+            if (!selectedItems.has(itemName)) {
+                clearSelections();
+                selectItem(itemName, row);
+                updateActionButtons();
+            }
+            
+            showContextMenu(e.clientX, e.clientY, isDir, isZip, isTextFile);
+        });
+
+        document.addEventListener('click', () => contextMenu.style.display = 'none');
+
+        function showContextMenu(x, y, isDir, isZip, isTextFile) {
+            const selectedCount = selectedItems.size;
+            const singleSelection = selectedCount === 1;
+            const hasFolder = Array.from(selectedItems).some(name => document.querySelector(`[data-name="${name}"]`).dataset.isDir === 'true');
+            const hasFile = Array.from(selectedItems).some(name => document.querySelector(`[data-name="${name}"]`).dataset.isDir === 'false');
+
+            let menuItems = `
+                <button class="context-menu-item" data-action="rename" ${!singleSelection ? 'disabled' : ''}><i class="fas fa-edit"></i> Rename</button>
+                <button class="context-menu-item" data-action="edit" ${!singleSelection || !isTextFile ? 'disabled' : ''}><i class="fas fa-code"></i> Edit</button>
+                <button class="context-menu-item" data-action="permissions" ${!singleSelection ? 'disabled' : ''}><i class="fas fa-shield-alt"></i> Permissions</button>
+                <button class="context-menu-item" data-action="download" ${!selectedCount ? 'disabled' : ''}><i class="fas fa-download"></i> Download</button>
+            `;
+            
+            if (singleSelection && isZip) { 
+                menuItems += `<button class="context-menu-item" data-action="unzip"><i class="fas fa-box-open"></i> Unzip</button>`; 
+            } else if (hasFile || hasFolder) { 
+                menuItems += `<button class="context-menu-item" data-action="compress" ${!selectedCount ? 'disabled' : ''}><i class="fas fa-file-archive"></i> Compress</button>`; 
+            }
+            
+            menuItems += `<button class="context-menu-item" data-action="delete" style="color: var(--error-red);" ${!selectedCount ? 'disabled' : ''}><i class="fas fa-trash-alt"></i> Delete</button>`;
+            
+            contextMenu.innerHTML = menuItems;
+            contextMenu.style.top = `${y}px`;
+            contextMenu.style.left = `${x}px`;
+            contextMenu.style.display = 'block';
+        }
+
+        contextMenu.addEventListener('click', (e) => {
+            const button = e.target.closest('.context-menu-item');
+            if (button && !button.disabled) {
+                handleAction(button.dataset.action);
+            }
+        });
+
+        function handleAction(action) {
+            const selectedName = Array.from(selectedItems)[0]; // For single-item actions
+
+            switch(action) {
+                case 'rename':
+                    showPrompt('Rename', `New name for ${selectedName}`, selectedName, (newName) => {
+                        if (newName) {
+                            const form = document.createElement('form');
+                            form.method = 'POST';
+                            form.action = "{% url 'file_manager' project.id %}?path={{ current_path }}";
+                            form.innerHTML = `
+                                <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                                <input type="hidden" name="rename_item" value="${selectedName}">
+                                <input type="hidden" name="new_name" value="${newName}">
+                            `;
+                            document.body.appendChild(form);
+                            form.submit();
+                        }
+                    });
+                    break;
+                case 'edit':
+                    // Open editor in a new tab
+                    const newPath = currentPath ? `${currentPath}/${selectedName}` : selectedName;
+                    window.open("{% url 'file_edit' project.id %}?file=" + newPath, '_blank');
+                    break;
+                case 'permissions':
+                    showPermissionsModal(selectedName);
+                    break;
+                case 'download':
+                    const downloadForm = document.createElement('form');
+                    downloadForm.method = 'POST';
+                    downloadForm.action = "{% url 'download_files' project.id %}?path={{ current_path }}";
+                    downloadForm.innerHTML = `
+                        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                        ${Array.from(selectedItems).map(name => `<input type="hidden" name="download_item" value="${name}">`).join('')}
+                    `;
+                    document.body.appendChild(downloadForm);
+                    downloadForm.submit();
+                    showToast(`Downloading ${selectedItems.size} items...`, 'info');
+                    break;
+                case 'compress':
+                    const compressForm = document.createElement('form');
+                    compressForm.method = 'POST';
+                    compressForm.action = "{% url 'compress_files' project.id %}?path={{ current_path }}";
+                    compressForm.innerHTML = `
+                        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                        ${Array.from(selectedItems).map(name => `<input type="hidden" name="compress_item" value="${name}">`).join('')}
+                    `;
+                    document.body.appendChild(compressForm);
+                    compressForm.submit();
+                    showToast(`Compressing ${selectedItems.size} items...`, 'info');
+                    break;
+                case 'unzip':
+                    if (confirm(`Are you sure you want to unzip "${selectedName}"?`)) {
+                        const form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = "{% url 'file_manager' project.id %}?path={{ current_path }}";
+                        form.innerHTML = `
+                            <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                            <input type="hidden" name="unzip_file" value="${selectedName}">
+                        `;
+                        document.body.appendChild(form);
+                        form.submit();
+                    }
+                    break;
+                case 'delete':
+                    if (confirm(`Are you sure you want to delete ${selectedItems.size} item(s)? This action cannot be undone.`)) {
+                        const form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = "{% url 'file_manager' project.id %}?path={{ current_path }}";
+                        form.innerHTML = `
+                            <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                            ${Array.from(selectedItems).map(name => `<input type="hidden" name="delete_item" value="${name}">`).join('')}
+                        `;
+                        document.body.appendChild(form);
+                        form.submit();
+                    }
+                    break;
+                case 'settings':
+                    document.getElementById('settingsModal').classList.add('active');
+                    break;
+            }
+        }
+
+        // Modals
+        document.querySelectorAll('.modal-overlay').forEach(modal => {
+            modal.addEventListener('click', function (e) {
+                if (e.target === this) this.classList.remove('active');
+            });
+        });
+        document.querySelectorAll('.close-btn').forEach(btn => {
+            btn.addEventListener('click', () => document.getElementById(btn.dataset.modal).classList.remove('active'));
+        });
+
+        // Prompt Modal
+        function showPrompt(title, label, defaultValue, callback) {
+            const modal = document.getElementById('promptModal');
+            document.getElementById('prompt-title').textContent = title;
+            document.getElementById('prompt-label').textContent = label;
+            const input = document.getElementById('prompt-input');
+            input.value = defaultValue;
+            input.focus();
+            
+            const form = document.getElementById('prompt-form');
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                callback(input.value);
+                modal.classList.remove('active');
+            };
+            modal.classList.add('active');
+        }
+
+        // Permissions Modal
+        function showPermissionsModal(itemName) {
+            const modal = document.getElementById('permissionsModal');
+            document.getElementById('permissions-filename').textContent = itemName;
+            
+            const row = document.querySelector(`[data-name="${itemName}"]`);
+            const currentPerms = row ? row.querySelector('td:last-child').textContent : '0644';
+
+            const octalToBool = (octal, pos) => {
+                const val = parseInt(octal[pos], 10);
+                return {
+                    r: (val & 4) > 0,
+                    w: (val & 2) > 0,
+                    x: (val & 1) > 0,
+                };
+            };
+
+            const ownerPerms = octalToBool(currentPerms, 1);
+            const groupPerms = octalToBool(currentPerms, 2);
+            const publicPerms = octalToBool(currentPerms, 3);
+
+            document.querySelector('[data-perm="owner-r"]').checked = ownerPerms.r;
+            document.querySelector('[data-perm="owner-w"]').checked = ownerPerms.w;
+            document.querySelector('[data-perm="owner-x"]').checked = ownerPerms.x;
+            
+            document.querySelector('[data-perm="group-r"]').checked = groupPerms.r;
+            document.querySelector('[data-perm="group-w"]').checked = groupPerms.w;
+            document.querySelector('[data-perm="group-x"]').checked = groupPerms.x;
+            
+            document.querySelector('[data-perm="public-r"]').checked = publicPerms.r;
+            document.querySelector('[data-perm="public-w"]').checked = publicPerms.w;
+            document.querySelector('[data-perm="public-x"]').checked = publicPerms.x;
+
+            const form = document.getElementById('permissions-form');
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                
+                const boolToOctal = (r, w, x) => (r ? 4 : 0) + (w ? 2 : 0) + (x ? 1 : 0);
+
+                const ownerVal = boolToOctal(
+                    document.querySelector('[data-perm="owner-r"]').checked,
+                    document.querySelector('[data-perm="owner-w"]').checked,
+                    document.querySelector('[data-perm="owner-x"]').checked
+                );
+                const groupVal = boolToOctal(
+                    document.querySelector('[data-perm="group-r"]').checked,
+                    document.querySelector('[data-perm="group-w"]').checked,
+                    document.querySelector('[data-perm="group-x"]').checked
+                );
+                const publicVal = boolToOctal(
+                    document.querySelector('[data-perm="public-r"]').checked,
+                    document.querySelector('[data-perm="public-w"]').checked,
+                    document.querySelector('[data-perm="public-x"]').checked
+                );
+                
+                const newPerms = `0${ownerVal}${groupVal}${publicVal}`;
+
+                const permForm = document.createElement('form');
+                permForm.method = 'POST';
+                permForm.action = "{% url 'file_manager' project.id %}?path={{ current_path }}";
+                permForm.innerHTML = `
+                    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                    <input type="hidden" name="chmod_item" value="${itemName}">
+                    <input type="hidden" name="chmod_value" value="${newPerms}">
+                `;
+                document.body.appendChild(permForm);
+                permForm.submit();
+
+                modal.classList.remove('active');
+                showToast(`Permissions updated for "${itemName}"`);
+            };
+            modal.classList.add('active');
+        }
+        
+        // Button event listeners
+        document.getElementById('new-file-btn').addEventListener('click', () => 
+            showPrompt('Create New File', 'Enter file name', 'new-file.txt', (name) => { 
+                if (name) { 
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = "{% url 'file_manager' project.id %}?path={{ current_path }}";
+                    form.innerHTML = `
+                        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                        <input type="hidden" name="new_file" value="${name}">
+                    `;
+                    document.body.appendChild(form);
+                    form.submit();
+                }
+            })
+        );
+        
+        document.getElementById('new-folder-btn').addEventListener('click', () => 
+            showPrompt('Create New Folder', 'Enter folder name', 'New Folder', (name) => { 
+                if (name) { 
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = "{% url 'file_manager' project.id %}?path={{ current_path }}";
+                    form.innerHTML = `
+                        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                        <input type="hidden" name="new_folder" value="${name}">
+                    `;
+                    document.body.appendChild(form);
+                    form.submit();
+                }
+            })
+        );
+        
+        document.getElementById('file-upload').addEventListener('change', (e) => {
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            for (const file of e.target.files) {
+                formData.append('upload_file', file);
+            }
+
+            showToast('Uploading files...', 'info', 5000); // Show upload in progress
+
+            fetch("{% url 'file_manager' project.id %}?path={{ current_path }}", {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                if (response.redirected) {
+                    window.location.href = response.url;
+                } else {
+                    return response.json();
+                }
+            })
+            .then(data => {
+                if (data && data.error) {
+                    showToast(`Upload failed: ${data.error}`, 'error');
+                }
+            })
+            .catch(error => showToast(`Upload failed: ${error}`, 'error'));
+            e.target.value = ''; // Clear input
+        });
+        
+        document.getElementById('delete-btn').addEventListener('click', () => handleAction('delete'));
+        document.getElementById('compress-btn').addEventListener('click', () => handleAction('compress'));
+        document.getElementById('download-btn').addEventListener('click', () => handleAction('download'));
+        
+        document.getElementById('settings-btn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('active'));
+        document.getElementById('show-hidden-files').addEventListener('change', (e) => { 
+            showToast('Showing hidden files is not yet implemented.', 'info');
+        });
+        
+        // Copy Modal (removed from action bar, but kept for context menu if needed)
+        function showCopyModal() {
+            const modal = document.getElementById('copyModal');
+            document.getElementById('destination-path').value = '/' + currentPath;
+            
+            const suggestions = document.getElementById('path-suggestions');
+            suggestions.innerHTML = `
+                <div class="path-suggestion" data-path="/">/ (Root)</div>
+                <div class="path-suggestion" data-path="/public">/public</div>
+                <div class="path-suggestion" data-path="/src">/src</div>
+            `;
+            
+            suggestions.querySelectorAll('.path-suggestion').forEach(suggestion => {
+                suggestion.addEventListener('click', () => {
+                    document.getElementById('destination-path').value = suggestion.dataset.path;
+                });
+            });
+            
+            const form = document.getElementById('copy-form');
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                const destinationPath = document.getElementById('destination-path').value;
+                
+                if (!destinationPath.startsWith('/')) {
+                    showToast('Path must start with /', 'error', 3000);
+                    return;
+                }
+                
+                showToast(`Copying ${selectedItems.size} items to ${destinationPath} (Not implemented yet).`, 'info');
+                modal.classList.remove('active');
+            };
+            
+            modal.classList.add('active');
+        }
+    });
+</script>
+{% endblock %}

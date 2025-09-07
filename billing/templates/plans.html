@@ -1,0 +1,548 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DevOps Dashboard - Plans{% endblock %}
+
+{% block style %}
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-blue: #377DFF;
+            --secondary-cyan: #00F0FF;
+            --accent-pink: #FF2D75;
+            --dark-base: #0D0F17;
+            --darker-bg: #080A10;
+            --light-text: #F8FAFF;
+            --gray-text: #8C93A3;
+            --success-green: #4CAF50;
+            --warning-orange: #FF9800;
+            --expired-red: #f44336;
+            --blue-radial: rgba(55, 125, 255, 0.15);
+            --cyan-radial: rgba(0, 240, 255, 0.1);
+            --grid-lines: rgba(255, 255, 255, 0.05);
+            --card-radius: 16px;
+            --transition: all 0.3s ease;
+            --sidebar-width: 250px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: radial-gradient(circle at center, var(--darker-bg) 0%, var(--dark-base) 100%); color: var(--light-text); min-height: 100vh; position: relative; overflow-x: hidden; }
+        ::-webkit-scrollbar { width: 8px; height: 8px;}
+        ::-webkit-scrollbar-track { background: var(--darker-bg); }
+        ::-webkit-scrollbar-thumb { background-color: #2a2f45; border-radius: 8px; border: 2px solid var(--darker-bg); }
+        ::-webkit-scrollbar-thumb:hover { background-color: var(--primary-blue); }
+        body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 10% 20%, var(--blue-radial) 0%, transparent 40%), radial-gradient(circle at 90% 80%, var(--cyan-radial) 0%, transparent 40%); pointer-events: none; z-index: -1; }
+
+        /* General Animation */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUpFadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.5s ease forwards; }
+
+        /* Plans Page Styles */
+        .page-header { text-align: center; margin-bottom: 20px; }
+        .page-title { font-size: 2.5rem; font-weight: 700; background: linear-gradient(to right, var(--primary-blue), var(--secondary-cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .tabs { display: flex; justify-content: center; border-bottom: 1px solid var(--grid-lines); margin-bottom: 40px; flex-wrap: wrap; }
+        .tab-btn { background: none; border: none; color: var(--gray-text); padding: 15px 30px; cursor: pointer; transition: var(--transition); font-weight: 600; font-size: 1rem; border-bottom: 2px solid transparent; }
+        .tab-btn.active { color: var(--primary-blue); border-bottom-color: var(--primary-blue); }
+        
+        .duration-selector-wrapper { overflow-x: auto; padding-bottom: 10px; margin-bottom: 40px; }
+        .duration-selector { display: flex; justify-content: center; background: rgba(13, 15, 23, 0.7); border-radius: 12px; padding: 8px; flex-wrap: nowrap; gap: 10px; min-width: max-content; }
+        .duration-btn { background: none; border: 1px solid transparent; color: var(--gray-text); padding: 10px 20px; border-radius: 8px; cursor: pointer; transition: var(--transition); font-weight: 600; position: relative; white-space: nowrap; }
+        .duration-btn.active { background: var(--primary-blue); color: var(--light-text); box-shadow: 0 0 15px rgba(55, 125, 255, 0.3); border-color: var(--primary-blue); }
+        .discount-badge { font-size: 0.75rem; color: var(--accent-pink); margin-left: 5px; }
+
+        .plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .plan-card { display: flex; flex-direction: column; background: linear-gradient(145deg, #12141d, var(--darker-bg)); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 30px; transition: var(--transition); position: relative; overflow: hidden; border-top: 4px solid transparent; opacity: 0; animation: slideUpFadeIn 0.5s ease forwards; }
+        .plan-card:hover { transform: translateY(-10px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .plan-card { border-top-color: var(--secondary-cyan); }
+        .plan-card.highlighted { border-top-color: var(--primary-blue); border-color: var(--primary-blue); box-shadow: 0 0 30px rgba(55, 125, 255, 0.2); }
+        .popular-badge { position: absolute; top: 15px; right: -40px; background: var(--primary-blue); color: white; padding: 5px 40px; transform: rotate(45deg); font-size: 0.8rem; font-weight: bold; }
+        .plan-name { font-size: 1.5rem; font-weight: 600; margin-bottom: 10px; }
+        .plan-description { color: var(--gray-text); margin-bottom: 25px; min-height: 40px; flex-grow: 1; }
+        .price-container { margin-bottom: 25px; }
+        .plan-price { font-size: 3rem; font-weight: 700; color: var(--light-text); }
+        .billing-cycle { color: var(--gray-text); }
+        .original-price { color: var(--gray-text); margin-top: 5px; font-size: 0.9rem; }
+        .plan-features { list-style: none; margin-bottom: 30px; flex-grow: 1; }
+        .plan-features li { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .plan-features li i { color: var(--success-green); }
+        .choose-plan-btn { width: 100%; padding: 15px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); text-align: center; }
+        .choose-plan-btn:hover { background: var(--secondary-cyan); color: var(--dark-base); }
+        
+        .plan-status-display { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--primary-blue); background: rgba(55, 125, 255, 0.1); color: var(--light-text); font-weight: 600; cursor: pointer; transition: var(--transition); text-align: center; }
+        .plan-status-display:hover { background: var(--primary-blue); }
+        .plan-status-display .expiry-text { display: block; font-size: 1rem; }
+        .plan-status-display .upgrade-text { display: block; font-size: 0.8rem; color: var(--secondary-cyan); margin-top: 4px; }
+
+        /* My Plans Section */
+        .my-plans-container { display: flex; flex-direction: column; gap: 15px; }
+        .my-plan-card { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 20px; transition: var(--transition); opacity: 0; animation: slideUpFadeIn 0.5s ease forwards; }
+        .my-plan-card.expires-soon { border-left: 4px solid var(--warning-orange); }
+        .my-plan-card.expired { border-left: 4px solid var(--expired-red); }
+        .my-plan-header { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
+        .my-plan-info { flex-grow: 1; }
+        .my-plan-name { font-size: 1.2rem; font-weight: 600; }
+        .my-plan-expiry { font-size: 0.9rem; color: var(--gray-text); }
+        .my-plan-countdown { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-top: 15px; color: var(--gray-text); }
+        .my-plan-countdown span:last-child { font-weight: 600; color: var(--light-text); }
+        .progress-bar { width: 100%; background-color: #2a2f45; border-radius: 5px; height: 8px; margin-top: 8px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(to right, var(--primary-blue), var(--secondary-cyan)); border-radius: 5px; }
+        .my-plan-details { border-top: 1px solid var(--grid-lines); margin-top: 15px; padding-top: 15px; }
+        .renew-btn { padding: 10px 20px; font-size: 0.9rem; white-space: nowrap; background-color: var(--primary-blue); }
+        .renew-btn.expired { background-color: var(--expired-red); }
+        .renew-btn.expires-soon { background-color: var(--warning-orange); }
+
+        /* Modal Styles */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal-content { background: var(--dark-base); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 30px; width: 90%; max-width: 500px; transform: scale(0.95) translateY(10px); opacity: 0; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); }
+        .modal-overlay.active .modal-content { transform: scale(1) translateY(0); opacity: 1; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--grid-lines); padding-bottom: 15px; margin-bottom: 20px; }
+        .modal-title { font-size: 1.5rem; }
+        .modal-close { background: none; border: none; color: var(--gray-text); font-size: 1.5rem; cursor: pointer; }
+        .modal-body .plan-features { margin-bottom: 20px; }
+        .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        .modal-btn { padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; }
+        .modal-btn-primary { background: var(--primary-blue); color: var(--light-text); }
+        .modal-btn-secondary { background: #2a2f45; color: var(--light-text); }
+        .modal-duration-selector { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 15px; }
+        .modal-duration-selector .duration-btn { flex-grow: 1; min-width: 130px; background: #2a2f45; border: 1px solid var(--grid-lines); }
+        .modal-duration-selector .duration-btn:hover { background: rgba(55, 125, 255, 0.2); border-color: var(--primary-blue); }
+        .modal-duration-selector .duration-btn.active { background: var(--primary-blue); color: var(--light-text); border-color: var(--primary-blue); }
+        
+        /* Toast Notification Styles */
+        .toast-container { position: fixed; top: 90px; right: 20px; z-index: 1050; display: flex; flex-direction: column; gap: 10px; }
+        .toast { display: flex; align-items: center; gap: 15px; padding: 15px 20px; background: #1c1e2b; border: 1px solid var(--grid-lines); border-left-width: 4px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transform: translateX(120%); opacity: 0; transition: all 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55); }
+        .toast.show { transform: translateX(0); opacity: 1; }
+        .toast.hide { transform: translateX(120%); opacity: 0; }
+        .toast--success { border-left-color: var(--success-green); }
+        .toast--info { border-left-color: var(--primary-blue); }
+        .toast i { font-size: 1.2rem; }
+        .toast--success i { color: var(--success-green); }
+        .toast--info i { color: var(--primary-blue); }
+
+        /* Responsive */
+        @media (min-width: 993px) { .sidebar { transform: translateX(0); } }
+        @media (max-width: 992px) { .mobile-menu-toggle { display: block; } .sidebar { transform: translateX(-100%); } }
+        @media (max-width: 768px) { .header-right .header-btn span, .user-profile-link span { display: none; } .page-title { font-size: 2rem; } .tab-btn { padding: 15px; } .plan-price { font-size: 2.5rem; } }
+        @media (max-width: 576px) { .plan-price { font-size: 2.2rem; } .logo h1 { display: none; } .my-plan-header { flex-direction: column; align-items: flex-start; } .toast-container { right: 10px; left: 10px; width: auto;} }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <!-- Main Content for Plans Page -->
+    <main class="main-content" id="mainContent">
+        <div class="page-header"><h1 class="page-title">Pricing & Plans</h1></div>
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="all-plans">All Plans</button>
+            <button class="tab-btn" data-tab="my-plans">My Plans</button>
+        </div>
+        <div id="all-plans" class="tab-content active">
+            <div class="duration-selector-wrapper">
+                <div class="duration-selector">
+                    <button class="duration-btn active" data-duration="1" data-discount="0">1 Month</button>
+                    <button class="duration-btn" data-duration="3" data-discount="0.05">3 Months <span class="discount-badge">5% off</span></button>
+                    <button class="duration-btn" data-duration="6" data-discount="0.10">6 Months <span class="discount-badge">10% off</span></button>
+                    <button class="duration-btn" data-duration="12" data-discount="0.15">1 Year <span class="discount-badge">15% off</span></button>
+                    <button class="duration-btn" data-duration="24" data-discount="0.20">2 Years <span class="discount-badge">20% off</span></button>
+                </div>
+            </div>
+            <div class="plans-grid">
+                {% for plan in all_plans %}
+                <div class="plan-card {% if plan.popular %}highlighted{% endif %}" data-base-monthly-price="{{ plan.price_per_month|floatformat:2 }}">
+                    {% if plan.popular %}<div class="popular-badge">Popular</div>{% endif %}
+                    <h3 class="plan-name">{{ plan.name }}</h3>
+                    <div class="price-container">
+                        <span class="plan-price">${{ plan.price_per_month|floatformat:2 }}</span>
+                        <span class="billing-cycle">/month</span>
+                        <div class="original-price">Billed ${{ plan.price_per_month|floatformat:2 }} every 1 months</div>
+                    </div>
+                    <p class="plan-description">{{ plan.description }}</p>
+                    <ul class="plan-features">
+                        {% for feature in plan.features_list %}
+                        <li><i class="fas fa-check-circle"></i>{{ feature }}</li>
+                        {% endfor %}
+                    </ul>
+                    <div class="plan-button-wrapper">
+                        {% if plan.is_active_for_user %}
+                            <button class="plan-status-display" data-plan-id="{{ plan.id }}">
+                                <span class="expiry-text">Expires in {{ plan.days_left }} days</span>
+                                <span class="upgrade-text">Click to Upgrade</span>
+                            </button>
+                        {% else %}
+                            <button class="choose-plan-btn" data-plan-id="{{ plan.id }}" data-plan-name="{{ plan.name }}" data-plan-price="{{ plan.price_per_month|floatformat:2 }}" data-plan-description="{{ plan.description }}" data-plan-features="{{ plan.features_json }}" data-duration="1">Choose Plan</button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <p style="text-align: center; grid-column: 1 / -1; color: var(--gray-text);">No plans available.</p>
+                {% endfor %}
+            </div>
+        </div>
+        <div id="my-plans" class="tab-content">
+            <div class="my-plans-container" id="my-plans-container">
+                {% for user_plan in user_plans %}
+                <div class="my-plan-card {% if user_plan.days_left <= 0 %}expired{% elif user_plan.days_left <= 10 %}expires-soon{% endif %}">
+                    <div class="my-plan-header">
+                        <div class="my-plan-info">
+                            <div class="my-plan-name">{{ user_plan.plan.name }} Plan</div>
+                            <div class="my-plan-expiry">
+                                {% if user_plan.days_left > 0 %}
+                                    Expires on: {{ user_plan.expiry_date|date:"M d, Y" }}
+                                {% else %}
+                                    Expired on: {{ user_plan.expiry_date|date:"M d, Y" }}
+                                {% endif %}
+                            </div>
+                        </div>
+                        <button class="modal-btn renew-btn {% if user_plan.days_left <= 0 %}expired{% elif user_plan.days_left <= 10 %}expires-soon{% endif %}" data-plan-id="{{ user_plan.plan.id }}">
+                            {% if user_plan.days_left <= 0 %}Renew Now{% else %}Upgrade{% endif %}
+                        </button>
+                    </div>
+                    <div class="my-plan-countdown">
+                        <span>Time Remaining</span>
+                        <span>{{ user_plan.days_left|floatformat:0 }} / {{ user_plan.total_days|floatformat:0 }} Days</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: {{ user_plan.progress_percent|floatformat:0 }}%"></div>
+                    </div>
+                    <div class="my-plan-details">
+                        <ul class="plan-features">
+                            {% for feature in user_plan.plan.features_list %}
+                            <li><i class="fas fa-check-circle"></i>{{ feature }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                {% empty %}
+                <p style="text-align: center; color: var(--gray-text); padding: 20px 0;">You have no active plans.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Structure -->
+    <div class="modal-overlay" id="purchaseModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTitle"></h2>
+                <button class="modal-close" data-action="close">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+            <div class="modal-footer" id="modalFooter"></div>
+        </div>
+    </div>
+    
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
+{% endblock %}
+
+{% block script %}
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // --- ELEMENTS ---
+        const getEl = (id) => document.getElementById(id);
+        const queryEl = (selector) => document.querySelector(selector);
+        const queryAllEl = (selector) => document.querySelectorAll(selector);
+
+        const tabButtons = queryAllEl('.tab-btn');
+        const tabContents = queryAllEl('.tab-content');
+        const durationButtons = queryAllEl('.duration-selector .duration-btn');
+        const purchaseModal = getEl('purchaseModal');
+        let currentModalData = null; // Variable to store data fetched for the modal
+        
+        // --- HELPER FUNCTIONS ---
+        const showToast = (message, type = 'info') => {
+            const toastContainer = getEl('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast--${type}`;
+            const iconClass = type === 'success' ? 'fa-check-circle' : 'fa-info-circle';
+            toast.innerHTML = `<i class="fas ${iconClass}"></i><span>${message}</span>`;
+            
+            toastContainer.appendChild(toast);
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                toast.classList.add('hide');
+                toast.addEventListener('transitionend', () => toast.remove());
+            }, 4000);
+        };
+
+        // --- CORE FUNCTIONS ---
+        const setupTabs = () => {
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                        if (content.id === button.dataset.tab) { content.classList.add('active'); }
+                    });
+                });
+            });
+        };
+
+        const updateAllPlansDisplay = () => {
+            const activeDurationBtn = queryEl('.duration-selector .duration-btn.active');
+            const duration = parseInt(activeDurationBtn.dataset.duration);
+            const discount = parseFloat(activeDurationBtn.dataset.discount);
+
+            document.querySelectorAll('.plan-card').forEach(card => {
+                const choosePlanBtn = card.querySelector('.choose-plan-btn');
+                const baseMonthlyPrice = parseFloat(card.dataset.baseMonthlyPrice);
+
+                const pricePerMonthAfterDiscount = baseMonthlyPrice * (1 - discount);
+                const totalBilledPrice = pricePerMonthAfterDiscount * duration;
+
+                if (choosePlanBtn) {
+                    choosePlanBtn.dataset.duration = duration;
+                    choosePlanBtn.dataset.planPrice = totalBilledPrice.toFixed(2); // Store total price for selected duration
+                }
+
+                const pricePerMonthEl = card.querySelector('.plan-price');
+                const billingCycleEl = card.querySelector('.original-price');
+                if (pricePerMonthEl) pricePerMonthEl.textContent = `$${pricePerMonthAfterDiscount.toFixed(2)}`;
+                if (billingCycleEl) billingCycleEl.textContent = `Billed $${totalBilledPrice.toFixed(2)} every ${duration} months`;
+            });
+        };
+
+        const openModal = (title, body, footer) => {
+            getEl('modalTitle').innerHTML = title;
+            getEl('modalBody').innerHTML = body;
+            getEl('modalFooter').innerHTML = footer;
+            purchaseModal.classList.add('active');
+        };
+
+        const closeModal = () => purchaseModal.classList.remove('active');
+
+        const handleChoosePlanClick = (planId, planName, totalPlanPriceForSelectedDuration, planDescription, planFeatures, selectedDuration) => {
+            const plan = { id: planId, name: planName, description: planDescription, features: JSON.parse(planFeatures) };
+            
+            const activeDurationBtn = queryEl('.duration-selector .duration-btn.active');
+            const discount = parseFloat(activeDurationBtn.dataset.discount);
+            
+            const featuresHTML = plan.features.map(f => `<li><i class="fas fa-check-circle"></i>${f}</li>`).join('');
+            
+            const body = `<p>${plan.description}</p><br>
+                          <ul class="plan-features">${featuresHTML}</ul>
+                          <hr style="border-color: var(--grid-lines); margin: 15px 0;">
+                          <p><strong>Duration:</strong> ${selectedDuration} month(s)</p>
+                          <p><strong>Total Price:</strong> <span style="font-size: 1.2rem; color: var(--secondary-cyan);">$${parseFloat(totalPlanPriceForSelectedDuration).toFixed(2)}</span> ${discount > 0 ? `(${discount*100}% off)` : ''}</p>`;
+            const footer = `<button class="modal-btn modal-btn-secondary" data-action="close">Cancel</button>
+                            <button class="modal-btn modal-btn-primary" data-action="confirm-purchase" data-plan-id="${planId}" data-duration="${selectedDuration}">Confirm Purchase</button>`;
+            openModal(`Purchase ${plan.name} Plan`, body, footer);
+        };
+
+        const handleRenewOrUpgradeClick = async (planId, isRenew = false) => {
+            try {
+                const response = await fetch(`{% url 'get_upgrade_options' %}?plan_id=${planId}`);
+                const data = await response.json();
+                currentModalData = data; // Store fetched data globally for modal interactions
+
+                if (data.success) {
+                    const userPlan = data.user_plan;
+                    const planDetails = data.plan_details; // Renamed 'plan' to 'planDetails' to avoid confusion
+                    const upgradeOptions = data.upgrade_options;
+
+                    let optionsHTML = '';
+                    const allPlanPrices = planDetails.prices; // Use planDetails.prices
+
+                    if (isRenew) {
+                        const currentPlanPrice = allPlanPrices.find(p => p.duration === userPlan.current_duration);
+                        if (currentPlanPrice) {
+                            optionsHTML += `<button class="duration-btn" data-duration="${userPlan.current_duration}" data-discount="${currentPlanPrice.discount}">${userPlan.current_duration} Months</button>`;
+                        }
+                    }
+                    
+                    if (upgradeOptions.length > 0) {
+                        upgradeOptions.forEach(option => {
+                            optionsHTML += `<button class="duration-btn" data-duration="${option.duration}" data-discount="${option.discount}">${option.duration} Months ${option.discount > 0 ? `<span class="discount-badge">${(option.discount * 100).toFixed(0)}% off</span>` : ''}</button>`;
+                        });
+                    }
+
+                    const daysLeft = userPlan.days_left;
+                    const body = `<p>Your current plan expires in <b>${Math.max(0, daysLeft)} days.</b></p>
+                                  <p>Choose a duration to ${isRenew ? 'renew' : 'extend'} your plan:</p>
+                                  ${optionsHTML ? `<div class="modal-duration-selector">${optionsHTML}</div>` : '<p style="text-align:center; margin-top: 20px; color:var(--success-green);">You already have the maximum duration plan!</p>'}
+                                  <div id="upgrade-price-details" style="text-align: center; margin-top: 15px; color: var(--gray-text); min-height: 24px;"></div>`;
+                    const footer = `<button class="modal-btn modal-btn-secondary" data-action="close">Cancel</button>
+                                   ${optionsHTML ? `<button class="modal-btn modal-btn-primary" data-action="${isRenew ? 'confirm-renew' : 'confirm-upgrade'}" data-plan-id="${planId}" disabled>Select Duration</button>` : ''}`;
+                    openModal(`${isRenew ? 'Renew' : 'Upgrade'} ${planDetails.name} Plan`, body, footer);
+                } else {
+                    showToast(data.error || 'Failed to fetch plan options.', 'info');
+                }
+            } catch (error) {
+                console.error('Error fetching plan options:', error);
+                showToast('An error occurred while fetching plan options.', 'info');
+            }
+        };
+
+        // --- GLOBAL EVENT LISTENER ---
+        document.body.addEventListener('click', function(e) {
+            const target = e.target;
+            const actionTarget = target.closest('[data-action]');
+            const planButton = target.closest('.choose-plan-btn, .plan-status-display');
+            const renewButton = target.closest('.my-plan-card .renew-btn');
+            const modalDurationBtn = target.closest('.modal-duration-selector .duration-btn');
+
+            if (planButton) {
+                const planId = planButton.dataset.planId;
+                if (planButton.classList.contains('plan-status-display')) {
+                    handleRenewOrUpgradeClick(planId, false); // Always upgrade from All Plans tab
+                } else {
+                    handleChoosePlanClick(
+                        planId,
+                        planButton.dataset.planName,
+                        planButton.dataset.planPrice, // This will now be the total price for the selected duration
+                        planButton.dataset.planDescription,
+                        planButton.dataset.planFeatures,
+                        parseInt(planButton.dataset.duration) // This will now be the selected duration
+                    );
+                }
+                return;
+            }
+
+            if (renewButton) {
+                const planId = renewButton.dataset.planId;
+                const isExpired = renewButton.classList.contains('expired');
+                handleRenewOrUpgradeClick(planId, isExpired); // Renew if expired, upgrade if active
+                return;
+            }
+
+            if (actionTarget) {
+                const { action, planId, duration, newDuration } = actionTarget.dataset;
+                switch(action) {
+                    case 'close': closeModal(); break;
+                    case 'confirm-purchase':
+                        const form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = '{% url "buy_plan" %}';
+                        
+                        const csrfInput = document.createElement('input');
+                        csrfInput.type = 'hidden';
+                        csrfInput.name = 'csrfmiddlewaretoken';
+                        csrfInput.value = '{{ csrf_token }}';
+                        form.appendChild(csrfInput);
+
+                        const planIdInput = document.createElement('input');
+                        planIdInput.type = 'hidden';
+                        planIdInput.name = 'plan_id';
+                        planIdInput.value = planId;
+                        form.appendChild(planIdInput);
+
+                        const durationInput = document.createElement('input');
+                        durationInput.type = 'hidden';
+                        durationInput.name = 'duration';
+                        durationInput.value = duration;
+                        form.appendChild(durationInput);
+
+                        document.body.appendChild(form);
+                        form.submit();
+                        break;
+                    case 'confirm-renew':
+                        const renewForm = document.createElement('form');
+                        renewForm.method = 'POST';
+                        renewForm.action = '{% url "renew_plan" %}';
+                        
+                        const renewCsrfInput = document.createElement('input');
+                        renewCsrfInput.type = 'hidden';
+                        renewCsrfInput.name = 'csrfmiddlewaretoken';
+                        renewCsrfInput.value = '{{ csrf_token }}';
+                        renewForm.appendChild(renewCsrfInput);
+
+                        const renewPlanIdInput = document.createElement('input');
+                        renewPlanIdInput.type = 'hidden';
+                        renewPlanIdInput.name = 'plan_id';
+                        renewPlanIdInput.value = planId;
+                        renewForm.appendChild(renewPlanIdInput);
+
+                        const renewDurationInput = document.createElement('input');
+                        renewDurationInput.type = 'hidden';
+                        renewDurationInput.name = 'duration';
+                        renewDurationInput.value = newDuration; // Use newDuration for renew
+                        renewForm.appendChild(renewDurationInput);
+
+                        document.body.appendChild(renewForm);
+                        renewForm.submit();
+                        break;
+                    case 'confirm-upgrade':
+                        const upgradeForm = document.createElement('form');
+                        upgradeForm.method = 'POST';
+                        upgradeForm.action = '{% url "upgrade_plan" %}';
+                        
+                        const upgradeCsrfInput = document.createElement('input');
+                        upgradeCsrfInput.type = 'hidden';
+                        upgradeCsrfInput.name = 'csrfmiddlewaretoken';
+                        upgradeCsrfInput.value = '{{ csrf_token }}';
+                        upgradeForm.appendChild(upgradeCsrfInput);
+
+                        const upgradePlanIdInput = document.createElement('input');
+                        upgradePlanIdInput.type = 'hidden';
+                        upgradePlanIdInput.name = 'plan_id';
+                        upgradePlanIdInput.value = planId;
+                        upgradeForm.appendChild(upgradePlanIdInput);
+
+                        const upgradeDurationInput = document.createElement('input');
+                        upgradeDurationInput.type = 'hidden';
+                        upgradeDurationInput.name = 'new_duration';
+                        upgradeDurationInput.value = newDuration;
+                        upgradeForm.appendChild(upgradeDurationInput);
+
+                        document.body.appendChild(upgradeForm);
+                        upgradeForm.submit();
+                        break;
+                }
+                return;
+            }
+
+            if(modalDurationBtn){
+                const container = modalDurationBtn.parentElement;
+                container.querySelectorAll('.duration-btn').forEach(btn => btn.classList.remove('active'));
+                modalDurationBtn.classList.add('active');
+                const modalContent = modalDurationBtn.closest('.modal-content');
+                const confirmBtn = modalContent.querySelector('[data-action^="confirm-"]'); // Matches confirm-renew or confirm-upgrade
+                
+                const planId = confirmBtn.dataset.planId;
+                // Use currentModalData to get plan details
+                if (!currentModalData || !currentModalData.success) {
+                    showToast('Error: Plan data not available for price calculation.', 'error');
+                    return;
+                }
+                const fetchedPlanDetails = currentModalData.plan_details;
+                const allPlanPrices = fetchedPlanDetails.prices; // Get all price options
+
+                const selectedDuration = parseInt(modalDurationBtn.dataset.duration);
+                const selectedDiscount = parseFloat(modalDurationBtn.dataset.discount); // This is the discount for the duration
+                
+                // Find the specific price object for the selected duration
+                const selectedPriceOption = allPlanPrices.find(p => p.duration === selectedDuration);
+
+                let totalCalculatedPrice = 0;
+                if (selectedPriceOption) {
+                    totalCalculatedPrice = selectedPriceOption.price; // This price is already final after plan-specific discount
+                } else {
+                    // Fallback if for some reason the price option isn't found (shouldn't happen if optionsHTML is built correctly)
+                    // Use base price * duration * (1 - discount) as a last resort, though selectedPriceOption.price is preferred.
+                    totalCalculatedPrice = fetchedPlanDetails.base_price * selectedDuration * (1 - selectedDiscount);
+                }
+
+                getEl('upgrade-price-details').innerHTML = `<strong>Total for new ${selectedDuration}-month plan:</strong> <span style="font-size: 1.2rem; color: var(--secondary-cyan);">$${totalCalculatedPrice.toFixed(2)}</span>`;
+                confirmBtn.disabled = false;
+                confirmBtn.dataset.newDuration = selectedDuration; // Update newDuration for both renew/upgrade
+            }
+        });
+        
+        durationButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                durationButtons.forEach(btn => btn.classList.remove('active'));
+                button.classList.add('active');
+                updateAllPlansDisplay(); // Update displayed prices based on new duration
+            });
+        });
+
+        // --- INITIALIZATION ---
+        setupTabs();
+        updateAllPlansDisplay(); // Initial update for prices
+    });
+    </script>
+{% endblock %}

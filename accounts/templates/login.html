@@ -1,0 +1,159 @@
+{% extends 'base_auth.html' %}
+{% load static %}
+{% block content %}
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h2>Welcome Back!</h2>
+                <p>Sign in to continue to your dashboard.</p>
+            </div>
+            <form id="login-form" method="post" action="{% url 'login' %}">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="login-email">Email Address</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-envelope prefix-icon"></i>
+                        <input type="email" id="login-email" class="form-control" placeholder="your.email@example.com" name="email" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-lock prefix-icon"></i>
+                        <input type="password" id="login-password" class="form-control" placeholder="••••••••" name="password" required>
+                        <i class="fas fa-eye password-toggle-icon" id="togglePassword"></i>
+                    </div>
+                </div>
+                <div class="form-options">
+                    <a href="{% url 'forgot_password' %}" class="forgot-link">Forgot Password?</a>
+                </div>
+
+                <!-- === Google reCAPTCHA Section with Your Site Key === -->
+                {% if site_setting and site_setting.google_recaptcha_site_key %}
+                <div class="g-recaptcha" data-sitekey="{{ site_setting.google_recaptcha_site_key }}"></div>
+                {% endif %}
+                
+                <button type="submit" id="submit-btn" class="btn btn-primary">Sign In</button>
+                <div class="divider">OR</div>
+                <button type="button" class="btn btn-google">
+                    <i class="fab fa-google"></i>
+                    <span>Sign In with Google</span>
+                </button>
+            </form>
+            <p class="auth-footer">Don't have an account? <a href="{% url 'register' %}">Sign Up</a></p>
+        </div>
+    </div>
+
+    {% if site_setting and site_setting.google_recaptcha_site_key %}
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+    {% endif %}
+
+    <script>
+        const togglePassword = document.querySelector('#togglePassword');
+        const passwordInput = document.querySelector('#login-password');
+
+        togglePassword.addEventListener('click', function () {
+            this.classList.add('animating');
+            setTimeout(() => {
+                const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+                passwordInput.setAttribute('type', type);
+                this.classList.toggle('fa-eye-slash');
+                setTimeout(() => { this.classList.remove('animating'); }, 200);
+            }, 200);
+        });
+
+        {% if site_setting and site_setting.google_recaptcha_site_key %}
+        // reCAPTCHA v2 is handled automatically by the data-sitekey attribute
+        // No explicit grecaptcha.execute call needed for checkbox type
+        {% else %}
+        // If reCAPTCHA is not configured, allow form submission directly
+        document.getElementById('submit-btn').disabled = false;
+        {% endif %}
+    </script>
+    <style>
+        :root {
+            --primary-blue: #377DFF;
+            --dark-base: #0D0F17;
+            --darker-bg: #080A10;
+            --light-text: #F8FAFF;
+            --gray-text: #8C93A3;
+            --grid-lines: rgba(255, 255, 255, 0.05);
+            --card-radius: 16px;
+            --transition: all 0.3s ease;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body {
+            background: radial-gradient(circle at center, var(--darker-bg) 0%, var(--dark-base) 100%);
+            color: var(--light-text);
+            min-height: 100vh;
+        }
+        .auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .auth-card {
+            background: rgba(13, 15, 23, 0.7);
+            border: 1px solid var(--grid-lines);
+            border-radius: var(--card-radius);
+            padding: 40px;
+            width: 100%;
+            max-width: 450px;
+            backdrop-filter: blur(10px);
+            animation: fadeIn 0.5s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .auth-header { text-align: center; margin-bottom: 30px; }
+        .auth-header h2 { font-size: 1.8rem; margin-bottom: 10px; }
+        .auth-header p { color: var(--gray-text); }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); font-size: 0.9rem; }
+        .input-wrapper { position: relative; }
+        .input-wrapper i.prefix-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--gray-text); }
+        .form-control {
+            width: 100%;
+            padding: 12px 45px;
+            background: #1A1C29;
+            border: 1px solid var(--grid-lines);
+            border-radius: 8px;
+            color: var(--light-text);
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+        .form-control:focus { outline: none; border-color: var(--primary-blue); box-shadow: 0 0 0 3px rgba(55, 125, 255, 0.3); }
+        
+        .password-toggle-icon {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--gray-text);
+            cursor: pointer;
+            transition: transform 0.4s ease;
+        }
+        .password-toggle-icon.animating { transform: translateY(-50%) rotate(360deg); }
+
+        .form-options { display: flex; justify-content: flex-end; margin-bottom: 20px; }
+        .forgot-link { color: var(--primary-blue); text-decoration: none; font-size: 0.9rem; }
+        .btn { width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+        .btn:disabled { background-color: #3a3d4f; cursor: not-allowed; opacity: 0.6; }
+        .btn-primary { background: var(--primary-blue); color: var(--light-text); }
+        .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+        .divider { text-align: center; margin: 25px 0; color: var(--gray-text); position: relative; }
+        .divider::before, .divider::after { content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: var(--grid-lines); }
+        .divider::before { left: 0; } .divider::after { right: 0; }
+        .btn-google { background: rgba(255, 255, 255, 0.05); color: var(--light-text); border: 1px solid var(--grid-lines); display: flex; justify-content: center; align-items: center; gap: 10px; }
+        .btn-google:hover { background: rgba(255, 255, 255, 0.1); }
+        .btn-google .fab { font-size: 1.2rem; color: #DB4437; }
+        .auth-footer { text-align: center; margin-top: 30px; color: var(--gray-text); }
+        .auth-footer a { color: var(--primary-blue); text-decoration: none; font-weight: 600; }
+        .g-recaptcha { margin-bottom: 20px; transform: scale(0.95); transform-origin: 0 0; }
+        
+        @media (max-width: 480px) {
+            .auth-card { padding: 30px 25px; }
+            .auth-header h2 { font-size: 1.6rem; }
+        }
+    </style>
+{% endblock %}

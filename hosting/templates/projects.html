@@ -1,0 +1,390 @@
+{% extends 'base.html' %}
+{% block title %}My Projects{% endblock %}
+
+{% block style %}
+<style>
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 15px; }
+    .page-title { font-size: 1.8rem; font-weight: 700; color: var(--light-text); }
+    .action-btn { padding: 10px 20px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 8px; }
+    .action-btn:hover { background: var(--secondary-cyan); color: var(--dark-base); }
+    .projects-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .project-card { background: linear-gradient(145deg, #12141d, var(--darker-bg)); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; display: flex; flex-direction: column; transition: var(--transition); animation: popIn 0.5s ease; }
+    @keyframes popIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .project-card:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.3); border-color: var(--primary-blue); }
+    .project-header { display: flex; align-items: flex-start; gap: 15px; margin-bottom: 20px; }
+    .tech-icon { width: 50px; height: 50px; flex-shrink: 0; background: rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+    .project-info { flex-grow: 1; }
+    .project-name { font-size: 1.2rem; font-weight: 600; margin-bottom: 5px; }
+    .project-url a { color: var(--secondary-cyan); text-decoration: none; font-size: 0.9rem; }
+    .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+    .status-running { background: rgba(76, 175, 80, 0.15); color: var(--success-green); }
+    .status-stopped { background: rgba(244, 67, 54, 0.15); color: var(--error-red); }
+    .project-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+    .stat-item .stat-label { font-size: 0.8rem; color: var(--gray-text); margin-bottom: 5px; }
+    .resource-usage .progress-bar { width: 100%; background-color: #2a2f45; border-radius: 5px; height: 8px; overflow: hidden; }
+    .resource-usage .progress-fill { height: 100%; background: var(--primary-blue); border-radius: 5px; }
+    .project-footer { border-top: 1px solid var(--grid-lines); padding-top: 20px; margin-top: auto; display: flex; justify-content: space-between; align-items: center; }
+    .last-updated { font-size: 0.8rem; color: var(--gray-text); }
+    .manage-btn { background: rgba(55, 125, 255, 0.1); border: 1px solid var(--primary-blue); color: var(--primary-blue); padding: 8px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: var(--transition); }
+    .manage-btn:hover { background: var(--primary-blue); color: var(--light-text); }
+    
+    /* Modal Styles */
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; padding: 20px 0; }
+    .modal-overlay.active { opacity: 1; pointer-events: auto; }
+    .modal-content { background: var(--dark-base); border-radius: var(--card-radius); width: 90%; max-width: 600px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform: scale(0.95); transition: transform 0.3s ease; max-height: 90vh; display: flex; flex-direction: column; border: 1px solid var(--grid-lines); }
+    .modal-overlay.active .modal-content { transform: scale(1); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid var(--grid-lines); flex-shrink: 0; }
+    .modal-header h2 { margin: 0; font-size: 1.25rem; }
+    .modal-body { overflow-y: auto; padding: 25px; }
+    .close-btn { background: none; border: none; color: var(--gray-text); font-size: 1.8rem; cursor: pointer; transition: var(--transition); }
+    .close-btn:hover { color: var(--light-text); }
+    .alert-banner { background-color: rgba(244, 67, 54, 0.1); color: var(--error-red); padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center; font-weight: 500; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); font-size: 0.9rem; font-weight: 500; }
+    .form-group input { width: 100%; padding: 12px 15px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); font-size: 1rem; transition: var(--transition); }
+    .form-group input:focus { border-color: var(--primary-blue); outline: none; box-shadow: 0 0 10px rgba(55, 125, 255, 0.2); }
+    
+    /* --- CUSTOM DROPDOWN STYLES --- */
+    .custom-select-container { position: relative; }
+    .custom-select-trigger { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); cursor: pointer; transition: var(--transition); }
+    .custom-select-trigger.open { border-color: var(--primary-blue); box-shadow: 0 0 10px rgba(55, 125, 255, 0.2); }
+    .custom-select-trigger .select-placeholder { color: var(--gray-text); }
+    .custom-select-trigger .arrow { transition: transform 0.3s ease; }
+    .custom-select-trigger.open .arrow { transform: rotate(180deg); }
+    .custom-options { position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: #1A1C29; border: 1px solid var(--primary-blue); border-radius: 8px; z-index: 10; max-height: 200px; overflow-y: auto; opacity: 0; transform: translateY(-10px); pointer-events: none; transition: opacity 0.3s ease, transform 0.3s ease; }
+    .custom-options.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .custom-option { padding: 12px 15px; cursor: pointer; transition: background-color 0.2s ease; }
+    .custom-option:hover { background-color: rgba(55, 125, 255, 0.1); }
+    .custom-option.selected { background-color: rgba(55, 125, 255, 0.2); font-weight: 600; }
+
+    .subdomain-group { display: flex; }
+    .subdomain-group input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .subdomain-group span { background: #1A1C29; border: 1px solid var(--grid-lines); border-left: none; padding: 12px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; color: var(--gray-text); }
+    
+    /* UPDATED: Subdomain Controls Styling */
+    .subdomain-controls { display: flex; justify-content: flex-end; align-items: center; gap: 15px; margin-top: 10px; }
+    .subdomain-controls .action-btn { background: none; border: 1px solid var(--primary-blue); color: var(--primary-blue); padding: 8px 15px; }
+    .subdomain-controls .action-btn:hover { background: var(--primary-blue); color: var(--light-text); }
+    .availability-status { font-size: 0.9rem; height: 1.2em; flex-grow: 1; text-align: left;}
+    .available { color: var(--success-green); }
+    .unavailable { color: var(--error-red); }
+    
+    /* UPDATED: Form Actions and Button Styling */
+    .form-actions { margin-top: 25px; }
+    .form-actions .form-btn { width: 100%; justify-content: center; padding: 12px 30px; }
+
+    .hidden { display: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">My Projects</h1>
+        {% if plan_limit %}
+        <p style="color: var(--gray-text); margin-top: 5px; font-size: 0.9rem;">Project Usage: {{ used_projects }} / {{ plan_limit }}</p>
+        {% endif %}
+    </div>
+    <button class="action-btn" id="create-project-btn"><i class="fas fa-plus"></i> Create New Project</button>
+</div>
+
+<div class="projects-grid" id="projects-grid">
+    {% for project in projects %}
+    <div class="project-card">
+        <div class="project-header">
+            <div class="tech-icon" style="color: #4B8BBE;"><i class="fab fa-python"></i></div>
+            <div class="project-info">
+                <div class="project-name">{{ project.name }}</div>
+                <div class="project-url"><a href="http://{{ project.subdomain }}.{{ project.domain.domain }}" target="_blank">{{ project.subdomain }}.{{ project.domain.domain }}</a></div>
+            </div>
+            <span class="status-badge {% if project.status == 'active' %}status-running{% else %}status-stopped{% endif %}">{{ project.status|title }}</span>
+        </div>
+        <div class="project-stats">
+            <div class="stat-item resource-usage">
+                <div class="stat-label">CPU: 0%</div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 0%;"></div></div>
+            </div>
+            <div class="stat-item resource-usage">
+                <div class="stat-label">Memory: 0%</div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 0%; background: var(--secondary-cyan);"></div></div>
+            </div>
+        </div>
+        <div class="project-footer">
+            <span class="last-updated">Deployed: {{ project.created_at|timesince }} ago</span>
+            <div class="card-actions"><a href="{% url 'manage_project' project.id %}" class="manage-btn">Manage</a></div>
+        </div>
+    </div>
+    {% empty %}
+    <p style="color: var(--gray-text); grid-column: 1 / -1; text-align: center; padding: 40px 0;">No projects found. Click 'Create New Project' to get started!</p>
+    {% endfor %}
+</div>
+
+<!-- Create Project Modal -->
+<div class="modal-overlay" id="projectModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Add New Project</h2>
+            <button class="close-btn" id="closeModalBtn">&times;</button>
+        </div>
+        <div class="modal-body">
+            {% if used_projects >= plan_limit %}
+            <div class="alert-banner">Your project limit has been reached. Please upgrade your plan to add more projects.</div>
+            {% else %}
+            <form id="project-form">
+                {% csrf_token %}
+                <div>
+                    <div class="form-group"><label for="project-name">Project Name</label><input type="text" id="project-name" name="name" placeholder="e.g., my-awesome-app" required></div>
+                    
+                    <div class="form-group">
+                        <label>Python Version</label>
+                        <div class="custom-select-container" data-name="python-version">
+                            <input type="hidden" id="python-version-value" name="python_version" required>
+                            <div class="custom-select-trigger"><span class="select-text select-placeholder">Select Python Version</span><i class="fas fa-chevron-down arrow"></i></div>
+                            <div class="custom-options"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                         <label>Framework / Type</label>
+                         <div class="custom-select-container" data-name="project-type">
+                            <input type="hidden" id="project-type-value" name="project_type" required>
+                            <div class="custom-select-trigger"><span class="select-text select-placeholder">Select Framework</span><i class="fas fa-chevron-down arrow"></i></div>
+                            <div class="custom-options"></div>
+                         </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Select Domain</label>
+                        <div class="custom-select-container" data-name="select-domain">
+                            <input type="hidden" id="select-domain-value" name="domain" required>
+                            <div class="custom-select-trigger"><span class="select-text"></span><i class="fas fa-chevron-down arrow"></i></div>
+                            <div class="custom-options"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="subdomain">Choose Subdomain</label>
+                        <div class="subdomain-group">
+                            <input type="text" id="subdomain" name="subdomain" placeholder="your-app" required>
+                            <span id="domain-ext"></span>
+                        </div>
+                        <div class="subdomain-controls">
+                            <div id="availability-status" class="availability-status"></div>
+                            <button type="button" id="check-subdomain-btn" class="action-btn"><i class="fas fa-search"></i> Check</button>
+                        </div>
+                    </div>
+
+                    <div class="form-actions hidden">
+                        <button type="submit" class="action-btn form-btn">Create Project</button>
+                    </div>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const createProjectBtn = document.getElementById('create-project-btn');
+    const projectModal = document.getElementById('projectModal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const projectForm = document.getElementById('project-form');
+
+    // Always handle modal closing
+    if(closeModalBtn) closeModalBtn.addEventListener('click', () => projectModal.classList.remove('active'));
+    if(projectModal) projectModal.addEventListener('click', (e) => { if (e.target === projectModal) projectModal.classList.remove('active'); });
+
+    // If the form doesn't exist (e.g., plan limit reached), the button should still open the modal to show the alert.
+    if (!projectForm) {
+        if(createProjectBtn) createProjectBtn.addEventListener('click', () => {
+            projectModal.classList.add('active');
+        });
+        return; // Stop here as no form logic is needed
+    }
+
+    // --- If form exists, setup all the logic ---
+    const projectNameInput = document.getElementById('project-name');
+    const subdomainInput = document.getElementById('subdomain');
+    const formActions = document.querySelector('.form-actions');
+    
+    const pythonVersionSelectContainer = document.querySelector('[data-name="python-version"]');
+    const frameworkSelectContainer = document.querySelector('[data-name="project-type"]');
+    const domainSelectContainer = document.querySelector('[data-name="select-domain"]');
+
+    const optionsData = {
+        'python-version': { 
+            '3.12': 'Python 3.12', '3.11': 'Python 3.11', '3.10': 'Python 3.10' 
+        },
+        'project-type': { 
+            'django': 'Django', 'flask': 'Flask', 'fastapi': 'FastAPI', 'python': 'Raw Python' 
+        },
+        'select-domain': {
+            {% for domain in domains %}
+            "{{ domain.id }}": "{{ domain.domain }}",
+            {% endfor %}
+        }
+    };
+
+    const sanitizeInput = (e) => {
+        e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-{2,}/g, '-');
+    };
+
+    projectNameInput.addEventListener('input', sanitizeInput);
+    subdomainInput.addEventListener('input', sanitizeInput);
+
+    function setupCustomSelect(container) {
+        const trigger = container.querySelector('.custom-select-trigger');
+        const options = container.querySelector('.custom-options');
+        const hiddenInput = container.querySelector('input[type="hidden"]');
+        const textSpan = trigger.querySelector('.select-text');
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.querySelectorAll('.custom-select-trigger.open').forEach(openTrigger => {
+                if (openTrigger !== trigger) {
+                    openTrigger.classList.remove('open');
+                    openTrigger.nextElementSibling.classList.remove('open');
+                }
+            });
+            trigger.classList.toggle('open');
+            options.classList.toggle('open');
+        });
+
+        options.addEventListener('click', e => {
+            if (e.target.classList.contains('custom-option')) {
+                const selectedOption = e.target;
+                textSpan.textContent = selectedOption.textContent;
+                textSpan.classList.remove('select-placeholder');
+                hiddenInput.value = selectedOption.dataset.value;
+                options.querySelectorAll('.custom-option').forEach(opt => opt.classList.remove('selected'));
+                selectedOption.classList.add('selected');
+                hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
+                trigger.click();
+            }
+        });
+    }
+
+    document.querySelectorAll('.custom-select-container').forEach(setupCustomSelect);
+    
+    window.addEventListener('click', () => {
+        document.querySelectorAll('.custom-select-trigger.open').forEach(openTrigger => {
+            openTrigger.classList.remove('open');
+            openTrigger.nextElementSibling.classList.remove('open');
+        });
+    });
+
+    function populateOptions(container, data, placeholder) {
+        const optionsContainer = container.querySelector('.custom-options');
+        const triggerText = container.querySelector('.select-text');
+        const hiddenInput = container.querySelector('input[type="hidden"]');
+        
+        optionsContainer.innerHTML = '';
+        triggerText.textContent = placeholder;
+        triggerText.classList.add('select-placeholder');
+        hiddenInput.value = '';
+
+        for (const [value, text] of Object.entries(data)) {
+            const optionDiv = document.createElement('div');
+            optionDiv.className = 'custom-option';
+            optionDiv.dataset.value = value;
+            optionDiv.textContent = text;
+            optionsContainer.appendChild(optionDiv);
+        }
+    }
+    
+    const domainExt = document.getElementById('domain-ext');
+    document.getElementById('select-domain-value').addEventListener('change', e => {
+        const domainId = e.target.value;
+        const domainName = optionsData['select-domain'][domainId];
+        domainExt.textContent = `.${domainName}`;
+    });
+    
+    createProjectBtn.addEventListener('click', () => {
+        projectForm.reset();
+        
+        populateOptions(pythonVersionSelectContainer, optionsData['python-version'], 'Select Python Version');
+        populateOptions(frameworkSelectContainer, optionsData['project-type'], 'Select Framework');
+
+        const domainOptions = optionsData['select-domain'];
+        populateOptions(domainSelectContainer, domainOptions, 'Select Domain');
+
+        const defaultDomainId = Object.keys(domainOptions)[0];
+        if (defaultDomainId) {
+            domainSelectContainer.querySelector('.select-text').textContent = domainOptions[defaultDomainId];
+            domainSelectContainer.querySelector('.select-text').classList.remove('select-placeholder');
+            domainSelectContainer.querySelector('input').value = defaultDomainId;
+            domainExt.textContent = `.${domainOptions[defaultDomainId]}`;
+        }
+        
+        document.getElementById('availability-status').textContent = '';
+        document.getElementById('availability-status').className = 'availability-status';
+        formActions.classList.add('hidden');
+        projectModal.classList.add('active');
+    });
+
+    projectForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const formData = new FormData(projectForm);
+        fetch("{% url 'create_project' %}", {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(data.message || 'Project created successfully!', 'success');
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                showToast(data.error || 'An unknown error occurred.', 'error');
+            }
+        });
+    });
+    
+    const checkSubdomainBtn = document.getElementById('check-subdomain-btn');
+    const availabilityStatus = document.getElementById('availability-status');
+    
+    subdomainInput.addEventListener('input', () => {
+        availabilityStatus.textContent = '';
+        availabilityStatus.className = 'availability-status';
+        formActions.classList.add('hidden');
+    });
+
+    checkSubdomainBtn.addEventListener('click', () => {
+        const subdomain = subdomainInput.value;
+        const domainId = document.getElementById('select-domain-value').value;
+        availabilityStatus.textContent = 'Checking...';
+        availabilityStatus.className = 'availability-status';
+        formActions.classList.add('hidden');
+
+        if (!subdomain) {
+            availabilityStatus.textContent = 'Please enter a subdomain.';
+            availabilityStatus.classList.add('unavailable');
+            return;
+        }
+        
+        if (subdomain.startsWith('-') || subdomain.endsWith('-')) {
+            availabilityStatus.textContent = 'Cannot start or end with a hyphen.';
+            availabilityStatus.classList.add('unavailable');
+            return;
+        }
+        
+        fetch(`check-subdomain/?subdomain=${subdomain}&domain_id=${domainId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.available) {
+                availabilityStatus.textContent = 'Subdomain is available!';
+                availabilityStatus.classList.add('available');
+                formActions.classList.remove('hidden');
+            } else {
+                availabilityStatus.textContent = 'Subdomain is not available.';
+                availabilityStatus.classList.add('unavailable');
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

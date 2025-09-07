@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DevOps Dashboard - Profile{% endblock %}
+
+{% block style %}
+    <style>
+        /* Profile Page Redesign */
+        .profile-container {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .profile-header {
+            background: linear-gradient(135deg, rgba(13, 15, 23, 0.8), rgba(8, 10, 16, 0.9)), url('https://www.transparenttextures.com/patterns/carbon-fibre.png');
+            padding: 30px;
+            border-radius: var(--card-radius);
+            display: flex;
+            align-items: center;
+            gap: 25px;
+            margin-bottom: 20px;
+            border: 1px solid var(--grid-lines);
+        }
+
+        .avatar-container {
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid var(--primary-blue);
+        }
+
+        .change-photo-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            opacity: 0;
+            transition: var(--transition);
+            cursor: pointer;
+        }
+        .avatar-container:hover .change-photo-overlay { opacity: 1; }
+
+        .user-info .user-name { font-size: 1.8rem; font-weight: 600; }
+        .user-info .user-email { color: var(--gray-text); }
+
+        .profile-tabs { display: flex; gap: 10px; background: rgba(13, 15, 23, 0.7); padding: 8px; border-radius: 12px; margin-bottom: 20px; overflow-x: auto; }
+        .tab-btn { background: none; border: none; color: var(--gray-text); padding: 10px 20px; border-radius: 8px; cursor: pointer; transition: var(--transition); font-weight: 600; white-space: nowrap; }
+        .tab-btn.active { background: var(--primary-blue); color: var(--light-text); box-shadow: 0 0 15px rgba(55, 125, 255, 0.3); }
+
+        .tab-content { display: none; animation: fadeIn 0.5s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .section { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+        .section-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--grid-lines); display: flex; align-items: center; gap: 10px; }
+        .section-title i { color: var(--primary-blue); }
+
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); font-size: 0.9rem; }
+        .form-group input { width: 100%; padding: 12px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); font-size: 1rem; }
+        .form-group input:focus { border-color: var(--primary-blue); outline: none; box-shadow: 0 0 10px rgba(55, 125, 255, 0.2); }
+
+        .notification-setting { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .toggle-switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #2a2f45; transition: .4s; border-radius: 28px; }
+        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--primary-blue); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .form-actions { text-align: right; margin-top: 20px; }
+        .form-btn { padding: 12px 30px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+        .form-btn:hover { background: var(--secondary-cyan); color: var(--dark-base); }
+
+        /* Responsive */
+        @media (min-width: 993px) { .sidebar { transform: translateX(0); } .main-content { margin-left: var(--sidebar-width); } }
+        @media (max-width: 992px) { .mobile-menu-toggle { display: block; } .main-content { margin-left: 0; } }
+        @media (max-width: 768px) { .header-right .header-btn span, .user-profile-link span { display: none; } .page-title { font-size: 1.5rem; } }
+        @media (max-width: 576px) { .logo h1 { display: none; } }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <!-- Main Content for Profile Page -->
+    <div class="profile-container">
+        <div class="profile-header">
+            <div class="avatar-container">
+                <img src="https://i.pravatar.cc/150?u={{ user.email }}" alt="User Avatar" class="profile-avatar">
+                <div class="change-photo-overlay"><i class="fas fa-camera fa-2x"></i></div>
+            </div>
+            <div class="user-info">
+                <h1 class="user-name">{{ user.full_name }}</h1>
+                <p class="user-email">{{ user.email }}</p>
+            </div>
+        </div>
+
+        <div class="profile-tabs">
+            <button class="tab-btn active" data-tab="profile">Profile</button>
+            <button class="tab-btn" data-tab="password">Password</button>
+            <button class="tab-btn" data-tab="notifications">Notifications</button>
+        </div>
+        
+    <form id="profile-form" method="post" action="{% url 'update_profile' %}">
+            {% csrf_token %}
+            <div id="profile" class="tab-content active">
+                <div class="section">
+                    <h2 class="section-title"><i class="fas fa-user-edit"></i> Edit Profile</h2>
+                    <div class="form-group"><label for="full-name">Full Name</label><input type="text" id="full-name" name="full_name" value="{{ user.full_name }}"></div>
+                    <div class="form-group"><label for="email">Email Address</label><input type="email" id="email" name="email" value="{{ user.email }}" disabled></div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="form-btn">Save Changes</button>
+            </div>
+        </form>
+
+        <form id="password-form" method="post" action="{% url 'change_password' %}">
+            {% csrf_token %}
+            <div id="password" class="tab-content">
+                <div class="section">
+                    <h2 class="section-title"><i class="fas fa-shield-alt"></i> Change Password</h2>
+                    <div class="form-group"><label for="current-password">Current Password</label><input type="password" id="current-password" name="old_password"></div>
+                    <div class="form-group"><label for="new-password">New Password</label><input type="password" id="new-password" name="new_password"></div>
+                    <div class="form-group"><label for="confirm-password">Confirm New Password</label><input type="password" id="confirm-password" name="confirm_password"></div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="form-btn">Change Password</button>
+            </div>
+        </form>
+
+        <div id="notifications" class="tab-content">
+            <div class="section">
+                <h2 class="section-title"><i class="fas fa-bell"></i> Notification Settings</h2>
+                <div class="notification-setting">
+                     <p>Receive email notifications for deployments and alerts.</p>
+                     <label class="toggle-switch"><input type="checkbox" checked><span class="slider"></span></label>
+                </div>
+            </div>
+        </div>
+        
+    </div>
+{% endblock %}
+
+{% block script %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Tabs Logic
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                        if (content.id === button.dataset.tab) { content.classList.add('active'); }
+                    });
+                });
+            });
+
+            // Initial tab activation
+            const initialTab = new URLSearchParams(window.location.search).get('tab');
+            if (initialTab) {
+                const targetButton = document.querySelector(`.tab-btn[data-tab="${initialTab}"]`);
+                if (targetButton) targetButton.click();
+            } else {
+                // Default to profile tab if no tab is specified in URL
+                document.querySelector('.tab-btn[data-tab="profile"]').click();
+            }
+        });
+    </script>
+{% endblock %}

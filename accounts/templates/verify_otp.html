@@ -1,0 +1,130 @@
+{% extends 'base_auth.html' %}
+{% load static %}
+{% block content %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OTP Verification</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-blue: #377DFF;
+            --dark-base: #0D0F17;
+            --darker-bg: #080A10;
+            --light-text: #F8FAFF;
+            --gray-text: #8C93A3;
+            --grid-lines: rgba(255, 255, 255, 0.05);
+            --card-radius: 16px;
+            --transition: all 0.3s ease;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body {
+            background: radial-gradient(circle at center, var(--darker-bg) 0%, var(--dark-base) 100%);
+            color: var(--light-text);
+            min-height: 100vh;
+        }
+        .auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .auth-card {
+            background: rgba(13, 15, 23, 0.7);
+            border: 1px solid var(--grid-lines);
+            border-radius: var(--card-radius);
+            padding: 40px;
+            width: 100%;
+            max-width: 450px;
+            backdrop-filter: blur(10px);
+            animation: fadeIn 0.5s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .auth-header { text-align: center; margin-bottom: 30px; }
+        .auth-header h2 { font-size: 1.8rem; margin-bottom: 10px; }
+        .auth-header p { color: var(--gray-text); }
+        .form-group { margin-bottom: 20px; }
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            background: #1A1C29;
+            border: 1px solid var(--grid-lines);
+            border-radius: 8px;
+            color: var(--light-text);
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+        .form-control:focus { outline: none; border-color: var(--primary-blue); box-shadow: 0 0 0 3px rgba(55, 125, 255, 0.3); }
+        .btn { width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+        .btn-primary { background: var(--primary-blue); color: var(--light-text); }
+        .btn-primary:hover { opacity: 0.9; }
+        .auth-footer { text-align: center; margin-top: 30px; color: var(--gray-text); }
+        .auth-footer a { color: var(--primary-blue); text-decoration: none; font-weight: 600; }
+        .otp-inputs { display: flex; justify-content: space-between; gap: 10px; }
+        .otp-input { width: 50px; height: 50px; text-align: center; font-size: 1.5rem; padding: 0; }
+        
+        @media (max-width: 480px) {
+            .auth-card { padding: 30px 25px; }
+            .auth-header h2 { font-size: 1.6rem; }
+            .otp-input { width: 40px; height: 40px; font-size: 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h2>Verify Your Account</h2>
+                <p>An OTP has been sent to your email ({{ email }}). Please enter it below.</p>
+            </div>
+            <form method="post" action="{% url 'verify_otp' %}">
+                {% csrf_token %}
+                <div class="form-group">
+                    <div class="otp-inputs">
+                        <input type="text" class="form-control otp-input" maxlength="1" name="otp_1" required>
+                        <input type="text" class="form-control otp-input" maxlength="1" name="otp_2" required>
+                        <input type="text" class="form-control otp-input" maxlength="1" name="otp_3" required>
+                        <input type="text" class="form-control otp-input" maxlength="1" name="otp_4" required>
+                        <input type="text" class="form-control otp-input" maxlength="1" name="otp_5" required>
+                        <input type="text" class="form-control otp-input" maxlength="1" name="otp_6" required>
+                    </div>
+                    <input type="hidden" name="otp" id="full-otp-input">
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top: 30px;">Verify OTP</button>
+            </form>
+            <p class="auth-footer">Didn't receive the code? <a href="{% url 'forgot_password' %}">Resend</a></p>
+        </div>
+    </div>
+
+    <script>
+        const otpInputs = document.querySelectorAll('.otp-input');
+        const fullOtpInput = document.getElementById('full-otp-input');
+
+        otpInputs.forEach((input, index) => {
+            input.addEventListener('input', () => {
+                if (input.value.length === 1 && index < otpInputs.length - 1) {
+                    otpInputs[index + 1].focus();
+                }
+                updateFullOtp();
+            });
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && input.value.length === 0 && index > 0) {
+                    otpInputs[index - 1].focus();
+                }
+            });
+        });
+
+        function updateFullOtp() {
+            let otp = '';
+            otpInputs.forEach(input => {
+                otp += input.value;
+            });
+            fullOtpInput.value = otp;
+        }
+    </script>
+</body>
+</html>
+{% endblock %}

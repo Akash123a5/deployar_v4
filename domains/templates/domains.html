@@ -1,0 +1,544 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}DevOps Dashboard - Domains{% endblock %}
+
+{% block style %}
+    <style>
+        :root {
+            --primary-blue: #377DFF;
+            --secondary-cyan: #00F0FF;
+            --accent-pink: #FF2D75;
+            --dark-base: #0D0F17;
+            --darker-bg: #080A10;
+            --light-text: #F8FAFF;
+            --gray-text: #8C93A3;
+            --success-green: #4CAF50;
+            --error-red: #f44336;
+            --warning-orange: #FF9800;
+            --grid-lines: rgba(255, 255, 255, 0.05);
+            --card-radius: 16px;
+            --transition: all 0.3s ease;
+            --sidebar-width: 250px;
+        }
+
+        .page-title { font-size: 1.8rem; font-weight: 700; margin-bottom: 20px; color: var(--light-text); }
+        .tabs { display: flex; border-bottom: 1px solid var(--grid-lines); margin-bottom: 30px; }
+        .tab-btn { background: none; border: none; color: var(--gray-text); padding: 15px 30px; cursor: pointer; transition: var(--transition); font-weight: 600; font-size: 1rem; border-bottom: 2px solid transparent; }
+        .tab-btn.active { color: var(--primary-blue); border-bottom-color: var(--primary-blue); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .domain-search-hero { background: linear-gradient(135deg, rgba(13, 15, 23, 0.8), rgba(8, 10, 16, 0.9)); padding: 40px; border-radius: var(--card-radius); text-align: center; margin-bottom: 30px; }
+        .search-title { font-size: 2rem; margin-bottom: 10px; }
+        .search-subtitle { color: var(--gray-text); margin-bottom: 20px; }
+        .search-form { display: flex; max-width: 600px; margin: auto; border: 1px solid var(--grid-lines); border-radius: 12px; background: var(--darker-bg); }
+        #domain-search-input { flex-grow: 1; background: transparent; border: none; padding: 15px 20px; color: var(--light-text); font-size: 1rem; }
+        #domain-search-input:focus { outline: none; }
+        #search-btn { background: var(--primary-blue); border: none; color: var(--light-text); padding: 0 30px; border-radius: 0 10px 10px 0; cursor: pointer; font-weight: 600; }
+        
+        .search-results-container { margin: 20px 0; display: flex; flex-direction: column; gap: 10px; }
+        .result-item { display: flex; justify-content: space-between; align-items: center; background: rgba(13, 15, 23, 0.7); padding: 15px 20px; border-radius: 12px; border: 1px solid var(--grid-lines); animation: popIn 0.3s ease; }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .result-item .domain-name { font-weight: 600; font-size: 1.1rem; }
+        .result-item .domain-price { font-weight: bold; }
+        .result-available .domain-name { color: var(--success-green); }
+        .result-unavailable .domain-name { color: var(--error-red); }
+        .buy-btn { padding: 10px 20px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-weight: 600; cursor: pointer; }
+        
+        .tld-pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 15px; }
+        .tld-card { background: rgba(13, 15, 23, 0.7); padding: 20px; text-align: center; border-radius: 12px; border: 1px solid var(--grid-lines); }
+        .tld-card .tld-name { font-size: 1.5rem; font-weight: bold; }
+        .tld-card .tld-price { color: var(--gray-text); }
+        
+        .section { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+        .table-wrapper { overflow-x: auto; }
+        .domain-table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        .domain-table th, .domain-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--grid-lines); }
+        .action-btn { padding: 8px 18px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-weight: 600; cursor: pointer; }
+        .renew-btn { background-color: var(--success-green); margin-left: 10px; }
+        .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; display: inline-block; }
+        .status-active { background: rgba(76, 175, 80, 0.15); color: var(--success-green); }
+        .status-expiring { background: rgba(255, 152, 0, 0.15); color: var(--warning-orange); }
+
+        /* Modal Styles */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; padding: 20px 0; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-content { background: var(--dark-base); border-radius: var(--card-radius); width: 90%; max-width: 500px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform: scale(0.9); transition: transform 0.3s ease; display: flex; flex-direction: column; max-height: 90vh; }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid var(--grid-lines); flex-shrink: 0; }
+        .modal-header h2 { margin: 0; font-size: 1.25rem; }
+        .modal-body { overflow-y: auto; padding: 20px; }
+        .close-btn { background: none; border: none; color: var(--gray-text); font-size: 1.8rem; cursor: pointer; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .form-group { margin-bottom: 20px; }
+        .form-group.full-width { grid-column: span 2; }
+        .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); font-size: 0.9rem; }
+        .form-group input, .form-group select { width: 100%; padding: 12px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); font-size: 1rem; }
+        .form-btn { padding: 12px 30px; width: 100%; }
+        
+        /* --- New Custom Select Dropdown Styles --- */
+        .custom-select-wrapper { position: relative; }
+        .custom-select-trigger { width: 100%; padding: 12px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); font-size: 1rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: var(--transition); }
+        .custom-select-wrapper.open .custom-select-trigger { border-color: var(--primary-blue); box-shadow: 0 0 0 2px rgba(55, 125, 255, 0.3); }
+        .custom-select-wrapper.open .custom-select-trigger i { transform: rotate(180deg); }
+        .custom-select-trigger i { transition: transform 0.3s ease; }
+        .custom-options { position: absolute; top: 110%; left: 0; right: 0; background: #1A1C29; border: 1px solid var(--primary-blue); border-radius: 8px; z-index: 10; max-height: 0; overflow: hidden; transition: max-height 0.3s ease, opacity 0.2s ease, transform 0.3s ease; opacity: 0; transform: translateY(-10px); }
+        .custom-select-wrapper.open .custom-options { max-height: 200px; opacity: 1; transform: translateY(0); }
+        .custom-option { padding: 12px 15px; cursor: pointer; transition: var(--transition); }
+        .custom-option:hover { background-color: rgba(55, 125, 255, 0.1); color: var(--primary-blue); }
+        .custom-option:not(:last-child) { border-bottom: 1px solid var(--grid-lines); }
+
+        /* Toast styles are now in base.html, but keep specific overrides if needed */
+        /* #toast-container { position: fixed; top: 85px; right: 20px; z-index: 1001; }
+        .toast { background: linear-gradient(145deg, rgba(20, 22, 30, 0.95), rgba(13, 15, 23, 0.95)); backdrop-filter: blur(10px); border: 1px solid var(--grid-lines); border-left: 4px solid var(--success-green); border-radius: 8px; padding: 15px; min-width: 300px; box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4); display: flex; align-items: center; gap: 15px; animation: slideInRight 0.5s ease forwards; }
+        .toast.error { border-left-color: var(--error-red); }
+        .toast.error .toast-icon { color: var(--error-red); }
+        .toast.closing { animation: fadeOutRight 0.5s ease forwards; }
+        .toast-icon { font-size: 1.5rem; color: var(--success-green); }
+        .toast-title { font-weight: 700; margin-bottom: 4px; }
+        .toast-message { font-size: 0.9rem; color: var(--gray-text); }
+        .toast-progress { position: absolute; bottom: 0; left: 0; height: 3px; animation: progress 5s linear forwards; }
+        .toast.success .toast-progress { background-color: var(--success-green); }
+        .toast.error .toast-progress { background-color: var(--error-red); }
+        @keyframes slideInRight { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOutRight { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+        @keyframes progress { from { width: 100%; } to { width: 0%; } } */
+
+        /* Responsive */
+        @media (max-width: 768px) { .page-title, .search-title { font-size: 1.5rem; } }
+        @media (max-width: 576px) { .search-form { flex-direction: column; background: transparent; border: none; } #domain-search-input { border-radius: 12px; border: 1px solid var(--grid-lines); } #search-btn { border-radius: 12px; margin-top: 10px; padding: 15px; } .tab-btn { padding: 15px; } .form-grid { grid-template-columns: 1fr; } .form-group.full-width { grid-column: span 1; } }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <h1 class="page-title">Domain Management</h1>
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="register-domain">Register Domain</button>
+        <button class="tab-btn" data-tab="my-domains">My Domains</button>
+    </div>
+
+    <div id="register-domain" class="tab-content active">
+        <div class="domain-search-hero">
+            <h2 class="search-title">Find Your Perfect Domain Name</h2>
+            <p class="search-subtitle">Start your online journey with a unique domain.</p>
+            <form class="search-form" id="domain-search-form">
+                <input type="text" id="domain-search-input" placeholder="e.g., myawesomeproject" required>
+                <button type="submit" id="search-btn"><i class="fas fa-search"></i> Search</button>
+            </form>
+        </div>
+        <div id="search-results" class="search-results-container"></div>
+        <div class="tld-pricing-grid">
+            {% for dp in domain_prices %}
+            <div class="tld-card"><span class="tld-name">{{ dp.extension }}</span><span class="tld-price">{{ dp.price }} USDT/yr</span></div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div id="my-domains" class="tab-content">
+        <div class="section">
+            <div class="table-wrapper">
+                <table class="domain-table" id="my-domains-table">
+                    <thead><tr><th>Domain Name</th><th>Registered On</th><th>Expires On</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for order in my_domains %}
+                        <tr data-order-id="{{ order.id }}"> {# Add data-order-id to the row #}
+                            <td>{{ order.domain }}</td>
+                            <td>{{ order.created_at|date:"Y-m-d" }}</td>
+                            <td>{{ order.expires_on|date:"Y-m-d" }}</td>
+                            <td><span class="status-badge status-active">{{ order.status }}</span></td>
+                            <td><a href="{% url 'manage_domain' order.id %}" class="action-btn">Manage</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5">No domains registered yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+        <!-- Checkout Modal -->
+        <div class="modal-overlay" id="checkoutModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Register Domain</h2>
+                    <button class="close-btn" id="closeCheckoutModalBtn">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div style="text-align: center; margin-bottom: 20px;">
+                        <h3><span id="domain-to-buy"></span></h3>
+                        <p style="font-size: 1.5rem; font-weight: bold; color: var(--primary-blue);" id="domain-price"></p>
+                        <p id="current-balance-display"></p>
+                    </div>
+                    <form id="checkout-form">
+                        <div class="form-grid">
+                            <div class="form-group full-width">
+                                <label for="organization">Organization</label>
+                                <input type="text" id="organization" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="address">Address</label>
+                                <input type="text" id="address" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="city">City</label>
+                                <input type="text" id="city" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="state">State</label>
+                                <input type="text" id="state" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="postal-code">Postal Code</label>
+                                <input type="text" id="postal-code" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="country">Country</label>
+                                <input type="text" id="country" required>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="phone">Phone</label>
+                                <input type="text" id="phone" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="form-btn action-btn">Confirm & Buy</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+{% endblock %}
+
+{% block script %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // === General UI: Menu, Toasts, Tabs ===
+            // Mobile Menu and Toast functions are now handled by base.html script.
+            // Only tab logic remains here.
+
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    tabContents.forEach(content => { content.classList.remove('active'); if (content.id === button.dataset.tab) { content.classList.add('active'); } });
+                });
+            });
+
+            // === State & Constants ===
+            let currentBalance = 125.50; // This should ideally be fetched from backend
+            const myDomainsTableBody = document.querySelector('#my-domains-table tbody');
+            // const renewalPrices = { 1: 9.99, 2: 18.99, 3: 27.99 }; // This will be dynamic from backend
+
+            // === Domain Registration Logic ===
+            const searchForm = document.getElementById('domain-search-form');
+            const searchInput = document.getElementById('domain-search-input');
+            const resultsContainer = document.getElementById('search-results');
+            const checkoutModal = document.getElementById('checkoutModal');
+            const closeCheckoutModalBtn = document.getElementById('closeCheckoutModalBtn');
+            const checkoutForm = document.getElementById('checkout-form');
+
+            searchForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                let domainName = searchInput.value.trim().toLowerCase();
+                if (!domainName) return;
+
+                // If no extension, default to .com for search
+                if (!domainName.includes('.')) {
+                    domainName += '.com';
+                }
+
+                resultsContainer.innerHTML = ''; // Clear previous results
+
+                try {
+                    const response = await fetch('/check_domain/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                        body: JSON.stringify({ domain: domainName })
+                    });
+                    const data = await response.json();
+
+                    if (data.available) {
+                        // Fetch price dynamically
+                        const ext = '.' + domainName.split('.').pop();
+                        const priceResponse = await fetch('/get_domain_price/', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                            body: JSON.stringify({ extension: ext })
+                        });
+                        const priceData = await priceResponse.json();
+
+                        if (priceData.success) {
+                            resultsContainer.innerHTML = `
+                                <div class="result-item result-available">
+                                    <span class="domain-name"><i class="fas fa-check-circle"></i> ${domainName} is available!</span>
+                                    <div>
+                                        <span class="domain-price">${priceData.price} USDT/yr</span>
+                                        <button class="buy-btn" data-domain="${domainName}" data-price="${priceData.price}">Buy Now</button>
+                                    </div>
+                                </div>
+                            `;
+                        } else {
+                            // Use showToast from base.html
+                            showToast('Error', data.error || 'Error fetching price.', 'error');
+                            resultsContainer.innerHTML = `<div class="result-item result-unavailable"><span class="domain-name"><i class="fas fa-times-circle"></i> ${data.error || 'Error fetching price.'}</span></div>`;
+                        }
+                    } else {
+                        // Use showToast from base.html
+                        showToast('Error', data.error || `${domainName} is unavailable`, 'error');
+                        resultsContainer.innerHTML = `<div class="result-item result-unavailable"><span class="domain-name"><i class="fas fa-times-circle"></i> ${data.error || `${domainName} is unavailable`}</span></div>`;
+                    }
+                } catch (error) {
+                    console.error('Error checking domain:', error);
+                    showToast('Error', 'Failed to check domain availability.', 'error');
+                }
+            });
+
+            resultsContainer.addEventListener('click', async (e) => {
+                // Ensure showToast is available globally
+                if (typeof showToast === 'undefined') {
+                    console.error('showToast function is not defined. Make sure base.html script is loaded correctly.');
+                    // Optionally, you could try to define a fallback here if needed, but it's better to ensure it's loaded.
+                    return;
+                }
+
+                console.log('Click event on resultsContainer', e.target);
+                if (e.target.classList.contains('buy-btn')) {
+                    console.log('Buy Now button clicked');
+                    const domain = e.target.dataset.domain;
+                    const price = e.target.dataset.price;
+                    document.getElementById('domain-to-buy').textContent = domain;
+                    document.getElementById('domain-price').textContent = `${price} USDT`;
+                    
+                    // Fetch current balance dynamically
+                    try {
+                        console.log('Fetching balance from /get_balance/...');
+                        const balanceResponse = await fetch('/get_balance/');
+                        if (!balanceResponse.ok) {
+                            const errorText = await balanceResponse.text();
+                            console.error(`HTTP error! status: ${balanceResponse.status}, response: ${errorText}`);
+                            throw new Error(`HTTP error! status: ${balanceResponse.status}, response: ${errorText}`);
+                        }
+                        const balanceData = await balanceResponse.json();
+                        currentBalance = parseFloat(balanceData.balance); // Explicitly parse as float
+                        document.getElementById('current-balance-display').textContent = `Current Balance: ${currentBalance.toFixed(2)} USDT`;
+                        console.log('Balance fetched successfully:', currentBalance);
+                    } catch (error) {
+                        console.error('Detailed error fetching balance:', error);
+                        showToast(`Failed to fetch current balance: ${error.message}`, 'error');
+                        return;
+                    }
+
+                    checkoutForm.dataset.domain = domain;
+                    checkoutForm.dataset.price = price;
+                    if (checkoutModal) {
+                        checkoutModal.classList.add('active');
+                        console.log('Checkout modal should be active now.');
+                    } else {
+                        console.error('Checkout modal element not found!');
+                        showToast('Error', 'Checkout modal element not found. Please contact support.', 'error');
+                    }
+                }
+            });
+
+            closeCheckoutModalBtn.addEventListener('click', () => checkoutModal.classList.remove('active'));
+            checkoutModal.addEventListener('click', (e) => { if (e.target === checkoutModal) checkoutModal.classList.remove('active'); });
+
+            checkoutForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const price = parseFloat(e.target.dataset.price);
+                const domain = e.target.dataset.domain;
+
+                const formData = {
+                    domain: domain,
+                    organization: document.getElementById('organization').value,
+                    address: document.getElementById('address').value,
+                    city: document.getElementById('city').value,
+                    state: document.getElementById('state').value,
+                    postal_code: document.getElementById('postal-code').value,
+                    country: document.getElementById('country').value,
+                    phone: document.getElementById('phone').value,
+                };
+
+                try {
+                    const response = await fetch('/buy-domain/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await response.json();
+
+                    if (data.success) {
+                        currentBalance -= price; // Update local balance
+                        checkoutModal.classList.remove('active');
+                        showToast('Success', `${domain} has been registered successfully!`);
+                        
+                        // Refresh my domains table (or add new row dynamically)
+                        // For now, we'll just redirect or refresh the page to show new domain
+                        window.location.reload(); // Simple refresh for now
+                    } else {
+                        showToast('Error', data.error || 'Failed to register domain.', 'error');
+                    }
+                } catch (error) {
+                    console.error('Error buying domain:', error);
+                    showToast('Error', 'An error occurred during domain registration.', 'error');
+                }
+            });
+
+            // === Domain Renewal Logic ===
+            const renewModal = document.getElementById('renewModal');
+            const closeRenewModalBtn = document.getElementById('closeRenewModalBtn');
+            const renewForm = document.getElementById('renew-form');
+            const domainToRenewDisplay = document.getElementById('domain-to-renew');
+            const renewPriceDisplay = document.getElementById('renew-price');
+            const renewPeriodSelect = document.getElementById('renew-period');
+            let activeRowForRenewal = null;
+
+            myDomainsTableBody.addEventListener('click', async (e) => {
+                if (e.target.matches('.renew-btn')) {
+                    activeRowForRenewal = e.target.closest('tr');
+                    const domainName = activeRowForRenewal.cells[0].textContent;
+                    const domainOrderId = e.target.dataset.orderId; // Assuming you add data-order-id to the renew button
+                    
+                    domainToRenewDisplay.textContent = domainName;
+                    
+                    // Fetch current balance dynamically for renewal
+                    const balanceResponse = await fetch('/get_balance/');
+                    const balanceData = await balanceResponse.json();
+                    currentBalance = balanceData.balance;
+                    document.getElementById('renew-current-balance-display').textContent = `${currentBalance.toFixed(2)} USDT`;
+                    
+                    // Set initial state for custom dropdown
+                    const initialOption = document.querySelector('.custom-option[data-value="1"]');
+                    document.querySelector('.custom-select-trigger span').textContent = initialOption.textContent;
+                    renewPriceDisplay.textContent = `${initialOption.getAttribute('data-price')} USDT`;
+                    renewPeriodSelect.value = "1";
+                    renewForm.dataset.orderId = domainOrderId; // Store order ID for form submission
+
+                    renewModal.classList.add('active');
+                }
+            });
+
+            closeRenewModalBtn.addEventListener('click', () => renewModal.classList.remove('active'));
+            renewModal.addEventListener('click', (e) => { if (e.target === renewModal) renewModal.classList.remove('active'); });
+
+            renewForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (!activeRowForRenewal) return;
+
+                const priceText = renewPriceDisplay.textContent;
+                const price = parseFloat(priceText.replace(' USDT', ''));
+                const yearsToRenew = parseInt(renewPeriodSelect.value);
+                const orderId = renewForm.dataset.orderId;
+
+                try {
+                    const response = await fetch('/renew_domain/', { // Assuming a renew_domain endpoint
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                        body: JSON.stringify({ order_id: orderId, years: yearsToRenew, price: price })
+                    });
+                    const data = await response.json();
+
+                    if (data.success) {
+                        currentBalance -= price;
+                        renewModal.classList.remove('active');
+                        showToast('Success', `${domainToRenewDisplay.textContent} has been renewed.`);
+                        window.location.reload(); // Simple refresh for now
+                    } else {
+                        showToast('Error', data.error || 'Failed to renew domain.', 'error');
+                    }
+                } catch (error) {
+                    console.error('Error renewing domain:', error);
+                    showToast('Error', 'An error occurred during domain renewal.', 'error');
+                }
+            });
+            
+            // --- New JS for Custom Select Dropdown ---
+            const customSelectWrapper = document.querySelector('.custom-select-wrapper');
+            const customSelectTrigger = customSelectWrapper.querySelector('.custom-select-trigger');
+            const customOptions = customSelectWrapper.querySelectorAll('.custom-option');
+
+            customSelectTrigger.addEventListener('click', () => {
+                customSelectWrapper.classList.toggle('open');
+            });
+
+            customOptions.forEach(option => {
+                option.addEventListener('click', () => {
+                    customSelectTrigger.querySelector('span').textContent = option.textContent;
+                    renewPeriodSelect.value = option.dataset.value;
+                    renewPriceDisplay.textContent = `${option.dataset.price} USDT`;
+                    customSelectWrapper.classList.remove('open');
+                });
+            });
+
+            window.addEventListener('click', (e) => {
+                if (!customSelectWrapper.contains(e.target)) {
+                    customSelectWrapper.classList.remove('open');
+                }
+            });
+
+            // === Domain Status Checking ===
+            function checkDomainExpiryStatus() {
+                if (!myDomainsTableBody) {
+                    console.warn('myDomainsTableBody not found, skipping expiry status check.');
+                    return;
+                }
+                const rows = myDomainsTableBody.querySelectorAll('tr');
+                const today = new Date();
+                const expiryThreshold = 30; // Days
+
+                rows.forEach(row => {
+                    // Ensure row has enough cells before accessing them
+                    if (row.cells.length > 4) {
+                        const expiryDateText = row.cells[2].textContent;
+                        const statusCell = row.cells[3];
+                        const actionCell = row.cells[4];
+                        
+                        const expiryDate = new Date(expiryDateText);
+                        const diffTime = expiryDate - today;
+                        const diffInDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                        if (diffInDays > 0 && diffInDays <= expiryThreshold) {
+                            const statusBadge = statusCell.querySelector('.status-badge');
+                            if (statusBadge) {
+                                statusBadge.textContent = 'Expiring Soon';
+                                statusBadge.className = 'status-badge status-expiring';
+                            }
+
+                            if (!actionCell.querySelector('.renew-btn')) {
+                                const renewButton = document.createElement('button');
+                                renewButton.textContent = 'Renew';
+                                renewButton.classList.add('action-btn', 'renew-btn');
+                                renewButton.dataset.orderId = row.dataset.orderId; // Add order ID to renew button
+                                actionCell.appendChild(renewButton);
+                            }
+                        }
+                    } else {
+                        console.warn('Row does not have enough cells for expiry status check:', row);
+                    }
+                });
+            }
+
+            // Helper function to get CSRF token
+            function getCookie(name) {
+                let cookieValue = null;
+                if (document.cookie && document.cookie !== '') {
+                    const cookies = document.cookie.split(';');
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+                        // Does this cookie string begin with the name we want?
+                        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                            break;
+                        }
+                    }
+                }
+                return cookieValue;
+            }
+
+            // Run initial checks on page load
+            checkDomainExpiryStatus();
+        });
+    </script>
+{% endblock %}

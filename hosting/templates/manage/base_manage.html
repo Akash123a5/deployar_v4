@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevOps Dashboard - {% block title %}{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-blue: #377DFF;
+            --secondary-cyan: #00F0FF;
+            --accent-pink: #FF2D75;
+            --dark-base: #0D0F17;
+            --darker-bg: #080A10;
+            --light-text: #F8FAFF;
+            --gray-text: #8C93A3;
+            --success-green: #4CAF50;
+            --error-red: #f44336;
+            --grid-lines: rgba(255, 255, 255, 0.05);
+            --card-radius: 16px;
+            --transition: all 0.3s ease;
+            --sidebar-width: 250px;
+            --content-max-width: 1400px; /* New variable for content max-width */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: radial-gradient(circle at center, var(--darker-bg) 0%, var(--dark-base) 100%); color: var(--light-text); min-height: 100vh; position: relative; overflow-x: hidden; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--darker-bg); }
+        ::-webkit-scrollbar-thumb { background-color: #2a2f45; border-radius: 8px; border: 2px solid var(--darker-bg); }
+        ::-webkit-scrollbar-thumb:hover { background-color: var(--primary-blue); }
+        body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 10% 20%, var(--blue-radial) 0%, transparent 40%), radial-gradient(circle at 90% 80%, var(--cyan-radial) 0%, transparent 40%); pointer-events: none; z-index: -1; }
+
+        .main-header { position: fixed; top: 0; left: 0; right: 0; height: 70px; background: rgba(13, 15, 23, 0.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--grid-lines); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 80; }
+        .header-left, .logo, .header-right, .user-profile { display: flex; align-items: center; gap: 12px; }
+        .logo h1 { font-size: 1.4rem; font-weight: 700; background: linear-gradient(to right, var(--primary-blue), var(--secondary-cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--primary-blue), var(--secondary-cyan)); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; }
+        .mobile-menu-toggle { display: none; background: none; border: none; color: var(--light-text); font-size: 1.2rem; cursor: pointer; padding: 8px; z-index: 91; }
+        .header-btn, .user-profile-link { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--grid-lines); color: var(--gray-text); padding: 8px 15px; border-radius: 8px; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 8px; font-size: 0.9rem; text-decoration: none; }
+        .user-profile-link { padding: 5px 8px; color: var(--light-text); }
+        .user-profile-link:hover, .header-btn:hover { background: rgba(55, 125, 255, 0.1); color: var(--primary-blue); }
+        .avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-blue), var(--accent-pink)); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem; color: white; }
+        .sidebar { position: fixed; left: 0; top: 70px; width: var(--sidebar-width); height: calc(100vh - 70px); background: rgba(8, 10, 16, 0.95); backdrop-filter: blur(10px); border-right: 1px solid var(--grid-lines); padding: 20px 0; overflow-y: auto; z-index: 90; transition: transform 0.3s ease; transform: translateX(-100%); }
+        .sidebar.active { transform: translateX(0); }
+        .nav-menu { list-style: none; padding: 0; }
+        .nav-item { margin-bottom: 5px; }
+        .nav-link { display: flex; align-items: center; gap: 12px; padding: 12px 0; padding-left: 15px; color: var(--gray-text); text-decoration: none; border-radius: 8px; transition: var(--transition); width: 100%; box-sizing: border-box; }
+        .nav-link i { width: 24px; text-align: center; font-size: 0.9rem; }
+        .nav-link:hover, .nav-link.active { background: rgba(55, 125, 255, 0.1); color: var(--primary-blue); }
+        .main-content { padding: 90px 15px 20px; transition: all 0.3s ease; width: 100%; } /* Adjusted horizontal padding */
+
+        @media (min-width: 993px) {
+            .sidebar { transform: translateX(0); }
+            .main-content {
+                margin-left: var(--sidebar-width);
+                width: calc(100% - var(--sidebar-width));
+                padding: 90px 20px 20px; /* Adjusted horizontal padding for larger screens */
+            }
+        }
+        @media (max-width: 992px) { .mobile-menu-toggle { display: block; } .main-content { margin-left: 0; } }
+        @media (max-width: 768px) { .header-right .header-btn span, .user-profile-link span { display: none; } }
+        @media (max-width: 576px) { .logo h1 { display: none; } }
+
+        .content-area { /* New style for content wrapper */
+            max-width: var(--content-max-width);
+            margin: 0 auto; /* Center the content */
+        }
+    </style>
+    {% block style %}{% endblock %}
+</head>
+<body>
+    <!-- Header -->
+    <header class="main-header">
+        <div class="header-left">
+            <button class="mobile-menu-toggle" id="menuToggle"><i class="fas fa-bars"></i></button>
+            <div class="logo"><div class="logo-icon"><i class="fas fa-cloud"></i></div><h1>DevOps Dashboard</h1></div>
+        </div>
+        <div class="header-right">
+            <button class="header-btn"><i class="fas fa-cog"></i><span>Settings</span></button>
+            <button class="header-btn"><i class="fas fa-question-circle"></i><span>Help</span></button>
+            <a href="#" class="user-profile-link"><div class="user-profile"><div class="avatar">JD</div><span>John Doe</span></div></a>
+    </header>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></a></li>
+            <li class="nav-item"><a href="{% url 'my_wallet' %}" class="nav-link {% if request.resolver_match.url_name == 'my_wallet' %}active{% endif %}"><i class="fas fa-wallet"></i><span>Add Fund</span></a></li>
+            <li class="nav-item"><a href="{% url 'user_referrals' %}" class="nav-link {% if request.resolver_match.url_name == 'user_referrals' %}active{% endif %}"><i class="fas fa-user-plus"></i><span>Refer</span></a></li>
+            <li class="nav-item"><a href="{% url 'plans' %}" class="nav-link {% if request.resolver_match.url_name == 'plans' %}active{% endif %}"><i class="fas fa-box-open"></i><span>Plans</span></a></li>
+            <li class="nav-item"><a href="{% url 'projects' %}" class="nav-link {% if request.resolver_match.url_name == 'projects' or request.resolver_match.url_name == 'manage_project' or request.resolver_match.url_name == 'file_manager' or request.resolver_match.url_name == 'project_terminal' or request.resolver_match.url_name == 'install_requirements' %}active{% endif %}"><i class="fas fa-project-diagram"></i><span>Project</span></a></li>
+            <li class="nav-item"><a href="{% url 'domain_management' %}" class="nav-link {% if request.resolver_match.url_name == 'domain_management' %}active{% endif %}"><i class="fas fa-globe"></i><span>Domains</span></a></li>
+            <li class="nav-item"><a href="#" class="nav-link {% if request.resolver_match.url_name == 'team' %}active{% endif %}"><i class="fas fa-users"></i><span>Team</span></a></li>
+            <li class="nav-item"><a href="https://t.me/Developer_Akash4" class="nav-link"><i class="fas fa-ticket-alt"></i><span>Support Telegram</span></a></li>
+            <li class="nav-item"><a href="{% url 'user_profile' %}" class="nav-link {% if request.resolver_match.url_name == 'user_profile' %}active{% endif %}"><i class="fas fa-user"></i><span>Profile</span></a></li>
+            <li class="nav-item"><a href="{% url 'logout' %}" class="nav-link"><i class="fas fa-sign-out-alt"></i><span>Log Out</span></a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Content for Manage Project Page -->
+    <main class="main-content" id="mainContent">
+        <div class="content-area">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+    <div id="toast-container"></div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Mobile Menu
+            const menuToggle = document.getElementById('menuToggle');
+            const sidebar = document.getElementById('sidebar');
+            menuToggle.addEventListener('click', (e) => { e.stopPropagation(); sidebar.classList.toggle('active'); });
+            document.addEventListener('click', (e) => { if (window.innerWidth <= 992 && !sidebar.contains(e.target) && !menuToggle.contains(e.target) && sidebar.classList.contains('active')) { sidebar.classList.remove('active'); } });
+        });
+    </script>
+    {% block script %}{% endblock %}
+</body>
+</html>

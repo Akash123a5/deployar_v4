@@ -1,0 +1,158 @@
+<style>
+    /* Toast message container */
+    .toast-container {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1050; /* Bootstrap modal z-index is 1050, so this should be on top */
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        pointer-events: none; /* Allow clicks to pass through container */
+    }
+
+    /* Individual toast message */
+    .toast-message {
+        position: relative;
+        padding: 15px 20px;
+        border-radius: 8px;
+        color: white;
+        font-weight: bold;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        opacity: 0;
+        transform: translateX(100%);
+        transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+        min-width: 250px;
+        max-width: 350px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        pointer-events: auto; /* Re-enable pointer events for the toast itself */
+        overflow: hidden; /* For the progress bar */
+    }
+
+    .toast-message.show {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    /* Success message style */
+    .toast-message.success {
+        background-color: #28a745; /* Green */
+    }
+
+    /* Error message style */
+    .toast-message.error {
+        background-color: #dc3545; /* Red */
+    }
+
+    /* Close button */
+    .toast-close-button {
+        background: none;
+        border: none;
+        color: white;
+        font-size: 1.2em;
+        cursor: pointer;
+        margin-left: 15px;
+        padding: 0;
+        line-height: 1;
+    }
+
+    /* Progress bar */
+    .toast-progress-bar {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        height: 4px;
+        width: 100%;
+        background-color: rgba(255, 255, 255, 0.3);
+        transform-origin: left;
+        animation: progressBar 5s linear forwards;
+    }
+
+    @keyframes progressBar {
+        from { width: 100%; }
+        to { width: 0%; }
+    }
+</style>
+
+<div id="toast-container" class="toast-container"></div>
+
+<script>
+    function showToast(message, type) {
+        const toastContainer = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.classList.add('toast-message', type);
+
+        const messageText = document.createElement('span');
+        messageText.textContent = message;
+        toast.appendChild(messageText);
+
+        const closeButton = document.createElement('button');
+        closeButton.classList.add('toast-close-button');
+        closeButton.innerHTML = '&times;'; // '×' character
+        toast.appendChild(closeButton);
+
+        const progressBar = document.createElement('div');
+        progressBar.classList.add('toast-progress-bar');
+        toast.appendChild(progressBar);
+
+        toastContainer.appendChild(toast);
+
+        // Trigger reflow to ensure transition plays
+        void toast.offsetWidth;
+
+        toast.classList.add('show');
+
+        const timeoutId = setTimeout(() => {
+            toast.classList.remove('show');
+            toast.addEventListener('transitionend', () => {
+                toast.remove();
+            }, { once: true });
+        }, 5000); // Message disappears after 5 seconds
+
+        closeButton.addEventListener('click', () => {
+            clearTimeout(timeoutId); // Stop auto-hide
+            toast.classList.remove('show');
+            toast.addEventListener('transitionend', () => {
+                toast.remove();
+            }, { once: true });
+        });
+    }
+
+    // Django messages integration
+    document.addEventListener('DOMContentLoaded', function() {
+        const messagesElement = document.getElementById('django-messages');
+        if (messagesElement) {
+            const messages = JSON.parse(messagesElement.textContent);
+            messages.forEach(msg => {
+                // Map Django message tags to toast types
+                let toastType = 'info'; // Default
+                if (msg.tags.includes('success')) {
+                    toastType = 'success';
+                } else if (msg.tags.includes('error')) {
+                    toastType = 'error';
+                } else if (msg.tags.includes('warning')) {
+                    toastType = 'warning'; // You might want to add CSS for warning
+                }
+                showToast(msg.message, toastType);
+            });
+        }
+    });
+</script>
+
+<!-- Hidden element to pass Django messages to JavaScript -->
+<script id="django-messages" type="application/json">
+    {% if messages %}
+        [
+            {% for message in messages %}
+                {
+                    "message": "{{ message|escapejs }}",
+                    "tags": "{{ message.tags }}"
+                }{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ]
+    {% else %}
+        []
+    {% endif %}
+</script>

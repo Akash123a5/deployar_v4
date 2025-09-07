@@ -1,0 +1,138 @@
+{% extends 'manage/base_manage.html' %}
+
+{% block title %}Install Packages - {{ project.name }}{% endblock %}
+
+{% block style %}
+<style>
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+    .page-title { font-size: 1.8rem; font-weight: 700; color: var(--light-text); }
+    .page-title span { color: var(--primary-blue); }
+    .tabs { display: flex; border-bottom: 1px solid var(--grid-lines); margin-bottom: 30px; overflow-x: auto; }
+    .tab-btn { background: none; border: none; color: var(--gray-text); padding: 15px 25px; cursor: pointer; transition: var(--transition); font-weight: 600; font-size: 1rem; border-bottom: 2px solid transparent; white-space: nowrap; text-decoration: none; }
+    .tab-btn.active { color: var(--primary-blue); border-bottom-color: var(--primary-blue); }
+
+    .installer-container { max-width: 700px; margin: auto; background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); overflow: hidden; }
+    .installer-header { background: linear-gradient(to right, rgba(76, 175, 80, 0.1), rgba(76, 175, 80, 0.05)); padding: 20px 25px; border-bottom: 1px solid var(--grid-lines); }
+    .installer-title { font-size: 1.2rem; font-weight: 600; display: flex; align-items: center; gap: 10px; color: var(--success-green); }
+    .installer-title i { color: var(--success-green); }
+    .installer-body { padding: 25px; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); font-size: 0.9rem; font-weight: 500; }
+    .form-group input { width: 100%; padding: 12px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); font-size: 1rem; }
+    .form-group input:focus { border-color: var(--success-green); outline: none; }
+    .form-group .hint { font-size: 0.8rem; color: var(--gray-text); margin-top: 8px; }
+    .action-btn { width: 100%; padding: 12px; border-radius: 8px; border: none; background: var(--success-green); color: var(--light-text); font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+    .action-btn:hover { opacity: 0.9; }
+    
+    .installation-log { background: var(--darker-bg); color: #e0e0e0; padding: 20px; border-radius: 8px; height: 300px; overflow-y: auto; font-family: 'Courier New', Courier, monospace; font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; margin-top: 20px; display: none; }
+    .log-line.success { color: var(--success-green); }
+    .log-line.error { color: var(--error-red); }
+
+    /* Loading Spinner */
+    .spinner {
+        border: 4px solid rgba(255, 255, 255, 0.3);
+        border-top: 4px solid #fff;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        animation: spin 1s linear infinite;
+        display: inline-block;
+        vertical-align: middle;
+        margin-left: 10px;
+        display: none; /* Hidden by default */
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Install Packages: <span>{{ project.name }}</span></h1>
+</div>
+<div class="tabs">
+    <a href="{% url 'manage_project' project.id %}?section=overview" class="tab-btn {% if request.GET.section == 'overview' %}active{% endif %}">Overview</a>
+    <a href="{% url 'manage_project' project.id %}?section=deployments" class="tab-btn {% if request.GET.section == 'deployments' %}active{% endif %}">Deployments</a>
+    <a href="{% url 'file_manager' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'file_manager' %}active{% endif %}">File Manager</a>
+    <a href="{% url 'manage_project' project.id %}?section=database" class="tab-btn {% if request.GET.section == 'database' %}active{% endif %}">Database</a>
+    <a href="{% url 'project_terminal' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'project_terminal' %}active{% endif %}">Terminal</a>
+    <a href="{% url 'install_requirements' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'install_requirements' %}active{% endif %}">Install Package</a>
+    <a href="{% url 'manage_project' project.id %}?section=settings" class="tab-btn {% if request.GET.section == 'settings' %}active{% endif %}">Settings</a>
+</div>
+
+<div class="installer-container">
+    <div class="installer-header">
+        <h2 class="installer-title"><i class="fab fa-python"></i> Install Python Packages</h2>
+    </div>
+    <div class="installer-body">
+        <form id="install-form">
+            <div class="form-group">
+                <label for="requirements-file">REQUIREMENTS FILE NAME</label>
+                <input type="text" id="requirements-file" value="requirements.txt">
+                <p class="hint">Default: requirements.txt</p>
+            </div>
+            <button type="submit" class="action-btn" id="install-button">
+                Install <span class="spinner" id="install-spinner"></span>
+            </button>
+        </form>
+        <div id="installation-log" class="installation-log"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const installForm = document.getElementById('install-form');
+        const installButton = document.getElementById('install-button');
+        const installSpinner = document.getElementById('install-spinner');
+        const installLog = document.getElementById('installation-log');
+
+        installForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fileName = document.getElementById('requirements-file').value;
+            
+            // Disable button and show spinner
+            installButton.disabled = true;
+            installSpinner.style.display = 'inline-block';
+
+            installLog.style.display = 'block';
+            installLog.innerHTML = '';
+            
+            installLog.innerHTML = `<div class="log-line">> Initiating package installation for {{ project.name }}...</div>`;
+            installLog.scrollTop = installLog.scrollHeight;
+
+            fetch("{% url 'install_requirements' project.id %}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `filename=${encodeURIComponent(fileName)}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    installLog.innerHTML += `<div class="log-line">${data.output}</div>`;
+                    installLog.innerHTML += `<div class="log-line success">> Installation Completed!</div>`;
+                } else {
+                    installLog.innerHTML += `<div class="log-line error">> Error: ${data.error}</div>`;
+                }
+                installLog.scrollTop = installLog.scrollHeight;
+            })
+            .catch(error => {
+                installLog.innerHTML += `<div class="log-line error">> Network error: ${error}</div>`;
+                installLog.scrollTop = installLog.scrollHeight;
+            })
+            .finally(() => {
+                // Re-enable button and hide spinner
+                installButton.disabled = false;
+                installSpinner.style.display = 'none';
+            });
+        });
+    });
+</script>
+{% endblock %}

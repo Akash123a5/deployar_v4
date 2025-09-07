@@ -1,0 +1,161 @@
+{% extends 'manage/base_manage.html' %}
+
+{% block title %}Terminal - {{ project.name }}{% endblock %}
+
+{% block style %}
+<style>
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+    .page-title { font-size: 1.8rem; font-weight: 700; color: var(--light-text); }
+    .page-title span { color: var(--primary-blue); }
+    .tabs { display: flex; border-bottom: 1px solid var(--grid-lines); margin-bottom: 30px; overflow-x: auto; }
+    .tab-btn { background: none; border: none; color: var(--gray-text); padding: 15px 25px; cursor: pointer; transition: var(--transition); font-weight: 600; font-size: 1rem; border-bottom: 2px solid transparent; white-space: nowrap; text-decoration: none; }
+    .tab-btn.active { color: var(--primary-blue); border-bottom-color: var(--primary-blue); }
+
+    .terminal-container { background-color: var(--dark-base); border: 1px solid var(--grid-lines); border-radius: 8px; height: calc(100vh - 230px); display: flex; flex-direction: column; overflow: hidden; }
+    .terminal-header { background-color: #1a1c29; padding: 10px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--grid-lines); }
+    .header-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .red { background-color: #ff5f56; }
+    .yellow { background-color: #ffbd2e; }
+    .green { background-color: #27c93f; }
+
+    #terminal { flex-grow: 1; padding: 15px; overflow-y: auto; line-height: 1.6; font-size: 0.95rem; font-family: 'SF Mono', 'Courier New', monospace; }
+    .terminal-line { display: flex; }
+    .prompt { color: var(--secondary-cyan); margin-right: 8px; }
+    .output { white-space: pre-wrap; }
+    .input-area { display: inline-flex; flex-grow: 1; align-items: center; } /* Changed to inline-flex */
+    .command-input { flex-grow: 1; background: none; border: none; color: var(--light-text); font-family: inherit; font-size: inherit; padding: 0; margin: 0; } /* Added padding and margin 0 */
+    .command-input:focus { outline: none; }
+    .cursor { background: var(--light-text); width: 8px; height: 1em; animation: blink 1s step-end infinite; margin-left: 2px; } /* Added height and margin-left */
+    @keyframes blink { from, to { background: transparent; } 50% { background: var(--light-text); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Terminal: <span>{{ project.name }}</span></h1>
+</div>
+<div class="tabs">
+    <a href="{% url 'manage_project' project.id %}?section=overview" class="tab-btn {% if request.GET.section == 'overview' %}active{% endif %}">Overview</a>
+    <a href="{% url 'manage_project' project.id %}?section=deployments" class="tab-btn {% if request.GET.section == 'deployments' %}active{% endif %}">Deployments</a>
+    <a href="{% url 'file_manager' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'file_manager' %}active{% endif %}">File Manager</a>
+    <a href="{% url 'manage_project' project.id %}?section=database" class="tab-btn {% if request.GET.section == 'database' %}active{% endif %}">Database</a>
+    <a href="{% url 'project_terminal' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'project_terminal' %}active{% endif %}">Terminal</a>
+    <a href="{% url 'install_requirements' project.id %}" class="tab-btn {% if request.resolver_match.url_name == 'install_requirements' %}active{% endif %}">Install Package</a>
+    <a href="{% url 'manage_project' project.id %}?section=settings" class="tab-btn {% if request.GET.section == 'settings' %}active{% endif %}">Settings</a>
+</div>
+
+<div class="terminal-container">
+    <div class="terminal-header">
+        <div class="header-dot red"></div>
+        <div class="header-dot yellow"></div>
+        <div class="header-dot green"></div>
+    </div>
+    <div id="terminal" onclick="document.querySelector('.command-input:last-of-type').focus()">
+        <div class="output">Welcome to the Web Terminal! Type 'help' to see available commands.</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const terminal = document.getElementById('terminal');
+        const commandHistory = [];
+        let historyIndex = -1;
+        let currentPrompt = "{{ user.username }}@devops:~$"; // Initial prompt
+
+        const projectId = {{ project.id }};
+        const wsStart = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+        const ws = new WebSocket(wsStart + window.location.host + `/ws/terminal/${projectId}/`);
+
+        ws.onopen = function(e) {
+            console.log("WebSocket connection opened.");
+            appendOutput("Welcome to the Web Terminal! Type 'help' to see available commands.");
+            createNewLine();
+        };
+
+        ws.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            if (data.output) {
+                appendOutput(data.output);
+            }
+            if (data.prompt) {
+                currentPrompt = data.prompt;
+                createNewLine(); // Create a new input line after receiving the prompt
+            }
+            terminal.scrollTop = terminal.scrollHeight;
+        };
+
+        ws.onclose = function(e) {
+            console.log("WebSocket connection closed unexpectedly.");
+            appendOutput("Connection to terminal lost. Please refresh the page.");
+        };
+
+        ws.onerror = function(e) {
+            console.error("WebSocket error:", e);
+            appendOutput("An error occurred with the terminal connection.");
+        };
+
+        function appendOutput(text) {
+            const outputDiv = document.createElement('div');
+            outputDiv.className = 'output';
+            outputDiv.textContent = text;
+            terminal.appendChild(outputDiv);
+        }
+
+        function createNewLine() {
+            const line = document.createElement('div');
+            line.className = 'terminal-line';
+            line.innerHTML = `<span class="prompt">${currentPrompt}</span><span class="input-area"><input type="text" class="command-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><div class="cursor"></div></span>`;
+            terminal.appendChild(line);
+            const input = line.querySelector('.command-input');
+            input.focus();
+            input.addEventListener('keydown', handleKeyPress);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+        
+        function handleKeyPress(e) {
+            const input = e.target;
+            if (e.key === 'Enter') {
+                const command = input.value.trim();
+                if(command) {
+                    commandHistory.unshift(command);
+                    historyIndex = -1;
+                }
+                // Replace the input area with the command that was entered
+                input.parentElement.parentElement.innerHTML = `<span class="prompt">${currentPrompt}</span> <span class="output">${command}</span>`;
+                
+                if (command === 'clear') {
+                    terminal.innerHTML = '';
+                    createNewLine(); // Create a new line immediately for clear command
+                    return;
+                }
+
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ "action": "input", "input": command }));
+                    // createNewLine() is now called when data.prompt is received from the backend
+                } else {
+                    appendOutput("Error: WebSocket not connected.");
+                    createNewLine();
+                }
+            } else if (e.key === 'ArrowUp') {
+                if (historyIndex < commandHistory.length - 1) { 
+                    historyIndex++; 
+                    input.value = commandHistory[historyIndex]; 
+                    e.preventDefault(); // Prevent cursor from moving to the beginning
+                }
+            } else if (e.key === 'ArrowDown') {
+                if (historyIndex > 0) { 
+                    historyIndex--; 
+                    input.value = commandHistory[historyIndex]; 
+                    e.preventDefault(); // Prevent cursor from moving to the end
+                } else { 
+                    historyIndex = -1; 
+                    input.value = ''; 
+                    e.preventDefault(); // Prevent cursor from moving to the end
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

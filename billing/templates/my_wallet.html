@@ -1,0 +1,511 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}My Wallet{% endblock %}
+
+{% block style %}
+    <style>
+        /* Wallet-specific styles from deploayr/Wallet+Header-and-menu.html */
+        :root {
+            --primary-blue: #377DFF;
+            --secondary-cyan: #00F0FF;
+            --accent-pink: #FF2D75;
+            --dark-base: #0D0F17;
+            --darker-bg: #080A10;
+            --light-text: #F8FAFF;
+            --gray-text: #8C93A3;
+            --success-green: #4CAF50;
+            --warning-orange: #FF9800;
+            --blue-radial: rgba(55, 125, 255, 0.15);
+            --cyan-radial: rgba(0, 240, 255, 0.1);
+            --grid-lines: rgba(255, 255, 255, 0.05);
+            --card-radius: 12px;
+            --transition: all 0.3s ease;
+            --sidebar-width: 250px;
+        }
+
+        .main-content { margin-left: var(--sidebar-width); padding: 90px 20px 20px; transition: all 0.3s ease; }
+        .page-title { font-size: 1.8rem; font-weight: 700; margin-bottom: 20px; color: var(--light-text); }
+        .wallet-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 20px; }
+        .main-wallet-card { grid-column: span 12; background: linear-gradient(135deg, #1A1C29, #10121B); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; }
+        .balance-info .balance-label { font-size: 1rem; color: var(--gray-text); margin-bottom: 10px; }
+        .balance-info .balance-amount { font-size: 3rem; font-weight: 700; background: linear-gradient(to right, var(--primary-blue), var(--secondary-cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        .action-btn { background: var(--primary-blue); color: var(--light-text); padding: 12px 25px; font-size: 1rem; font-weight: 600; border-radius: 8px; border: none; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 10px; }
+        .action-btn:hover { filter: brightness(1.2); }
+
+        .section { background: rgba(13, 15, 23, 0.7); border: 1px solid var(--grid-lines); border-radius: var(--card-radius); padding: 25px; }
+        .section-title { font-size: 1.2rem; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;}
+        .section-title .title-text i { color: var(--primary-blue); margin-right: 10px; }
+
+        .transfer-fund-section { grid-column: span 12; }
+        .transaction-history-section { grid-column: span 12; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: var(--gray-text); font-size: 0.9rem; }
+        .form-group input { width: 100%; padding: 12px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); font-size: 1rem; }
+        .form-group input:focus { border-color: var(--primary-blue); outline: none; }
+        
+        .custom-select-container { position: relative; z-index: 10; }
+        .select-selected { background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; padding: 12px; color: var(--light-text); cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: var(--transition); }
+        .select-selected:hover, .select-selected.select-arrow-active { border-color: var(--primary-blue); box-shadow: 0 0 10px rgba(55, 125, 255, 0.2); }
+        .select-selected .selected-content { display: flex; align-items: center; gap: 10px; }
+        .select-selected .selected-content img { width: 22px; height: 22px; }
+        .select-selected .selected-content .placeholder { color: var(--gray-text); }
+        .select-selected .arrow { transition: transform 0.3s ease; }
+        .select-selected.select-arrow-active .arrow { transform: rotate(180deg); }
+        .select-items { position: absolute; top: calc(100% + 8px); left: 0; right: 0; background: var(--dark-base); border: 1px solid var(--grid-lines); border-radius: 8px; z-index: 100; overflow: hidden; backdrop-filter: blur(5px); background: rgba(13, 15, 23, 0.9); opacity: 0; transform: translateY(-10px); pointer-events: none; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); }
+        .select-items.select-hide { opacity: 1; transform: translateY(0); pointer-events: auto; }
+        .select-item { padding: 12px 15px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: var(--transition); }
+        .select-item:hover { background: rgba(55, 125, 255, 0.1); color: var(--primary-blue); }
+        .select-item:not(:last-child) { border-bottom: 1px solid var(--grid-lines); }
+        .select-item img { width: 24px; height: 24px; }
+        
+        input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+
+        .form-btn { width: 100%; padding: 12px; border-radius: 8px; border: none; background: var(--primary-blue); color: var(--light-text); font-size: 1rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+        .form-btn:hover { background: var(--secondary-cyan); color: var(--dark-base); }
+        .form-btn.accent-btn { background: var(--accent-pink); }
+        .form-btn.accent-btn:hover { background: var(--accent-pink); filter: brightness(1.2); color: var(--light-text); }
+        
+        .transaction-filters { display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+        .search-wrapper { flex-grow: 1; position: relative; min-width: 200px; }
+        .search-wrapper i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--gray-text); }
+        #transaction-search { width: 100%; padding: 12px 12px 12px 40px; background: #1A1C29; border: 1px solid var(--grid-lines); border-radius: 8px; color: var(--light-text); }
+        .filter-wrapper { min-width: 220px; }
+        .transaction-table-wrapper { overflow-x: auto; min-height: 555px; }
+        .transaction-table { width: 100%; border-collapse: collapse; }
+        .transaction-table th, .transaction-table td { padding: 15px; text-align: left; }
+        .transaction-table thead { border-bottom: 1px solid var(--grid-lines); }
+        .transaction-table th { color: var(--gray-text); font-size: 0.9rem; font-weight: 500; }
+        .transaction-table tbody tr { border-bottom: 1px solid var(--grid-lines); transition: background-color 0.2s; }
+        .transaction-table tbody tr:last-child { border-bottom: none; }
+        .transaction-table .amount-credit { color: var(--success-green); }
+        .transaction-table .amount-debit { color: var(--accent-pink); }
+        .status-badge { padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; }
+        .status-completed { background: rgba(76, 175, 80, 0.15); color: var(--success-green); }
+        .status-pending { background: rgba(255, 152, 0, 0.15); color: var(--warning-orange); }
+        .pagination-container { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; color: var(--gray-text); font-size: 0.9rem; flex-wrap: wrap; gap: 15px;}
+        .pagination-controls { display: flex; gap: 8px; }
+        .pagination-btn { background: #1A1C29; border: 1px solid var(--grid-lines); color: var(--light-text); padding: 8px 15px; border-radius: 6px; cursor: pointer; transition: var(--transition); }
+        .pagination-btn:hover { background: var(--primary-blue); color: white; }
+        .pagination-btn:disabled { background: rgba(26, 28, 41, 0.5); color: var(--gray-text); cursor: not-allowed; }
+        #page-info { text-align: right; }
+
+        .wallet-actions { min-height: 50px; }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-content { background: var(--dark-base); border-radius: var(--card-radius); padding: 30px; width: 90%; max-width: 450px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform: scale(0.9); transition: transform 0.3s ease; }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .modal-header h2 { margin: 0; }
+        .close-btn { background: none; border: none; color: var(--gray-text); font-size: 1.8rem; cursor: pointer; }
+        
+        .confirmation-details { list-style: none; margin-bottom: 25px; }
+        .confirmation-details li { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--grid-lines); }
+        .confirmation-details li:last-child { border-bottom: none; }
+        .confirmation-details .label { color: var(--gray-text); }
+        .confirmation-details .value { font-weight: 600; }
+        .confirmation-details .total { color: var(--accent-pink); font-size: 1.1rem; }
+        .modal-actions { display: flex; gap: 15px; }
+        .modal-actions .form-btn { flex: 1; }
+        .modal-actions .cancel-btn { background: rgba(255, 255, 255, 0.1); }
+        .modal-actions .cancel-btn:hover { background: rgba(255, 255, 255, 0.2); }
+        
+        @media (max-width: 1200px) { .add-fund-section, .transfer-fund-section { grid-column: span 12; } }
+        @media (max-width: 992px) { .sidebar { transform: translateX(-100%); } .sidebar.active { transform: translateX(0); } .main-content { margin-left: 0; } .mobile-menu-toggle { display: block; } .add-fund-section, .transfer-fund-section { grid-column: span 12; } }
+        @media (max-width: 768px) { .header-right .header-btn span, .user-profile-link span { display: none; } .transaction-filters { flex-direction: column; } .pagination-container { justify-content: center; } #page-info { width: 100%; text-align: center; margin-bottom: 10px;}}
+        @media (max-width: 576px) { 
+            .balance-info .balance-amount { font-size: 2.2rem; } 
+            .main-wallet-card { flex-direction: column; align-items: flex-start; } 
+            .wallet-actions { 
+                width: 100%;
+                display: flex;
+                justify-content: flex-end;
+            } 
+            .logo h1 { font-size: 1.2rem; } 
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <h1 class="page-title">My Wallet</h1>
+    <div class="main-wallet-card">
+        <div class="balance-info">
+            <div class="balance-label">Current Balance</div>
+            <div class="balance-amount">${{ user.balance|floatformat:2 }}</div>
+        </div>
+        <div class="wallet-actions">
+            <button class="action-btn" id="addFundBtn"><i class="fas fa-plus"></i> Add Fund</button>
+        </div>
+    </div>
+    <div class="wallet-grid" style="margin-top: 20px;">
+        <div class="section transfer-fund-section">
+            <h2 class="section-title"><span class="title-text"><i class="fas fa-exchange-alt"></i>Transfer Balance</span></h2>
+            <form id="transfer-form">
+                {% csrf_token %}
+                <div class="form-group"><label for="recipient-email">Recipient's Email</label><input type="email" id="recipient-email" placeholder="user@example.com" required></div>
+                <div class="form-group"><label for="transfer-amount">Amount (USD)</label><input type="number" id="transfer-amount" placeholder="e.g., 25.00" step="any" required></div>
+                <button type="submit" class="form-btn">Transfer Now</button>
+            </form>
+        </div>
+        <div class="section transaction-history-section">
+            <h2 class="section-title"><span class="title-text"><i class="fas fa-history"></i>Transaction History</span></h2>
+            <div class="transaction-filters">
+                <div class="search-wrapper">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="transaction-search" placeholder="Search by description...">
+                </div>
+                <div class="filter-wrapper">
+                    <div class="custom-select-container">
+                         <div class="select-selected">
+                            <div class="selected-content">
+                                <span>All Transactions</span>
+                            </div>
+                            <i class="fas fa-chevron-down arrow"></i>
+                        </div>
+                        <div class="select-items">
+                            <div class="select-item" data-value="all"><span>All Transactions</span></div>
+                            <div class="select-item" data-value="deposit"><span>Add Fund</span></div>
+                            <div class="select-item" data-value="plan_purchase"><span>Plan Purchase</span></div>
+                            <div class="select-item" data-value="referral_bonus"><span>Referral Bonus</span></div>
+                            <div class="select-item" data-value="withdrawal"><span>Withdrawal</span></div>
+                            <div class="select-item" data-value="refund"><span>Refund</span></div>
+                        </div>
+                    </div>
+                    <select id="transaction-filter" style="display: none;">
+                        <option value="all">All Transactions</option>
+                        <option value="deposit">Add Fund</option>
+                        <option value="plan_purchase">Plan Purchase</option>
+                        <option value="referral_bonus">Referral Bonus</option>
+                        <option value="withdrawal">Withdrawal</option>
+                        <option value="refund">Refund</option>
+                    </select>
+                </div>
+            </div>
+            <div class="transaction-table-wrapper">
+                <table class="transaction-table">
+                    <thead>
+                        <tr><th>Date</th><th>Description</th><th>Amount</th><th>Status</th></tr>
+                    </thead>
+                    <tbody id="transaction-tbody">
+                        {% for transaction in transactions %}
+                        <tr>
+                            <td>{{ transaction.created_at|date:"M d, Y" }}</td>
+                            <td>{{ transaction.description }}</td>
+                            <td class="{% if transaction.amount > 0 %}amount-credit{% else %}amount-debit{% endif %}">
+                                {% if transaction.amount > 0 %}+{% endif %}${{ transaction.amount|floatformat:2 }}
+                            </td>
+                            <td>
+                                <span class="status-badge {% if transaction.is_successful %}status-completed{% else %}status-pending{% endif %}">
+                                    {% if transaction.is_successful %}Completed{% else %}Pending{% endif %}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" style="text-align:center; padding: 50px 0; color: var(--gray-text);">No transactions found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination-container">
+                <div id="page-info"></div>
+                <div class="pagination-controls">
+                    <button id="prev-btn" class="pagination-btn">Previous</button>
+                    <button id="next-btn" class="pagination-btn">Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div class="modal-overlay" id="addFundModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add Fund to Your Wallet</h2>
+                <button class="close-btn" id="closeAddFundModalBtn">&times;</button>
+            </div>
+            <form id="addFundForm">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="deposit-amount">Amount (USD)</label>
+                    <input type="number" id="deposit-amount" name="amount" placeholder="Enter amount to deposit" step="any" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="cancel-deposit-btn" class="form-btn cancel-btn">Cancel</button>
+                    <button type="submit" id="confirm-deposit-btn" class="form-btn">Confirm Deposit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="transferConfirmationModal"><div class="modal-content"><div class="modal-header"><h2>Confirm Transfer</h2><button class="close-btn" id="closeTransferModalBtn">&times;</button></div><ul class="confirmation-details"><li><span class="label">Recipient:</span><span class="value" id="confirm-recipient"></span></li><li><span class="label">Transfer Amount:</span><span class="value" id="confirm-amount"></span></li><li><span class="label">Transaction Fee (2%):</span><span class="value" id="confirm-fee"></span></li><li style="border-top: 1px solid var(--grid-lines);"><span class="label total">Total Debit:</span><span class="value total" id="confirm-total"></span></li></ul><div class="modal-actions"><button id="cancel-transfer-btn" class="form-btn cancel-btn">Cancel</button><button id="confirm-transfer-btn" class="form-btn">Confirm & Proceed</button></div></div></div>
+    
+    <div class="modal-overlay" id="logoutConfirmationModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Confirm Logout</h2>
+                <button class="close-btn" id="closeLogoutModalBtn">&times;</button>
+            </div>
+            <p style="color: var(--gray-text); margin-bottom: 25px; text-align: center;">Are you sure you want to log out from your account?</p>
+            <div class="modal-actions">
+                <button id="cancel-logout-btn" class="form-btn cancel-btn">Cancel</button>
+                <button id="confirm-logout-btn" class="form-btn accent-btn">Confirm & Logout</button>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block script %}
+    <!-- QR Code Generation Library -->
+    <script src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // --- Generic Custom Select Logic ---
+            function initializeCustomSelects() {
+                const customSelects = document.querySelectorAll('.custom-select-container');
+                customSelects.forEach(container => {
+                    const selectSelected = container.querySelector('.select-selected');
+                    const selectItems = container.querySelector('.select-items');
+                    const selectItemsList = container.querySelectorAll('.select-item');
+                    const originalSelect = container.nextElementSibling;
+                    selectSelected.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        document.querySelectorAll('.custom-select-container').forEach(otherContainer => {
+                            if (otherContainer !== container) {
+                                otherContainer.querySelector('.select-items').classList.remove('select-hide');
+                                otherContainer.querySelector('.select-selected').classList.remove('select-arrow-active');
+                            }
+                        });
+                        selectItems.classList.toggle('select-hide');
+                        selectSelected.classList.toggle('select-arrow-active');
+                    });
+                    selectItemsList.forEach(item => {
+                        item.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            selectSelected.querySelector('.selected-content').innerHTML = item.innerHTML;
+                            if (originalSelect && originalSelect.tagName === 'SELECT') {
+                                originalSelect.value = item.getAttribute('data-value');
+                                originalSelect.dispatchEvent(new Event('change'));
+                            }
+                            selectItems.classList.remove('select-hide');
+                            selectSelected.classList.remove('select-arrow-active');
+                        });
+                    });
+                });
+                window.addEventListener('click', () => {
+                    document.querySelectorAll('.custom-select-container').forEach(container => {
+                        container.querySelector('.select-items').classList.remove('select-hide');
+                        container.querySelector('.select-selected').classList.remove('select-arrow-active');
+                    });
+                });
+            }
+            initializeCustomSelects();
+
+            // Mobile Menu (already handled by base.html, but keeping for wallet-specific interactions if any)
+            // const menuToggle = document.getElementById('menuToggle');
+            // const sidebar = document.getElementById('sidebar');
+            // menuToggle.addEventListener('click', (e) => { e.stopPropagation(); sidebar.classList.toggle('active'); updateMenuIcon(); });
+            // document.addEventListener('click', (e) => { if (window.innerWidth <= 992 && !sidebar.contains(e.target) && !menuToggle.contains(e.target) && sidebar.classList.contains('active')) { sidebar.classList.remove('active'); updateMenuIcon(); } });
+            // function updateMenuIcon() { menuToggle.innerHTML = sidebar.classList.contains('active') ? '<i class="fas fa-times"></i>' : '<i class="fas fa-bars"></i>'; }
+            
+            // Toast Notification (already handled by base.html)
+            // function showToast(title, message, duration = 5000) { ... }
+            
+            // Add Fund Modal Logic
+            const addFundBtn = document.getElementById('addFundBtn');
+            const addFundModal = document.getElementById('addFundModal');
+            const closeAddFundModalBtn = document.getElementById('closeAddFundModalBtn');
+            const addFundForm = document.getElementById('addFundForm');
+            const cancelDepositBtn = document.getElementById('cancel-deposit-btn');
+
+            addFundBtn.addEventListener('click', () => {
+                addFundModal.classList.add('active');
+            });
+
+            function hideAddFundModal() {
+                addFundForm.reset();
+                addFundModal.classList.remove('active');
+            }
+
+            closeAddFundModalBtn.addEventListener('click', hideAddFundModal);
+            cancelDepositBtn.addEventListener('click', hideAddFundModal);
+            
+            addFundForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const amount = parseFloat(document.getElementById('deposit-amount').value);
+                if (amount > 0) {
+                    // Make an AJAX call to the Django backend
+                    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+                    try {
+                        const response = await fetch('{% url "add_fund" %}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded',
+                                'X-CSRFToken': csrfToken
+                            },
+                            body: `amount=${amount}&payment_method=oxapay` // Default to oxapay
+                        });
+                        const data = await response.json();
+                        if (data.success) {
+                            window.location.href = data.redirect_url; // Redirect to Oxapay
+                        } else {
+                            // showToast('Error', data.error || 'Failed to create payment link.'); // Use Django messages
+                            console.error('Error:', data.error);
+                        }
+                    } catch (error) {
+                        // showToast('Error', 'An error occurred during fund addition.'); // Use Django messages
+                        console.error('Fetch error:', error);
+                    }
+                    hideAddFundModal();
+                }
+            });
+
+
+            // Logout Logic (already handled by base.html, but keeping for wallet-specific interactions if any)
+            // const logoutBtn = document.getElementById('logoutBtn');
+            // const logoutModal = document.getElementById('logoutConfirmationModal');
+            // const closeLogoutModalBtn = document.getElementById('closeLogoutModalBtn');
+            // const cancelLogoutBtn = document.getElementById('cancel-logout-btn');
+            // const confirmLogoutBtn = document.getElementById('confirm-logout-btn');
+
+            // logoutBtn.addEventListener('click', (e) => {
+            //     e.preventDefault();
+            //     logoutModal.classList.add('active');
+            // });
+            // function hideLogoutModal() {
+            //     logoutModal.classList.remove('active');
+            // }
+            // closeLogoutModalBtn.addEventListener('click', hideLogoutModal);
+            // cancelLogoutBtn.addEventListener('click', hideLogoutModal);
+            // confirmLogoutBtn.addEventListener('click', () => {
+            //     hideLogoutModal();
+            //     showToast('Success', 'You have been logged out.');
+            //     // Here you would add actual logout logic, e.g., redirecting to a login page
+            //     // window.location.href = '/login.html';
+            // });
+
+            // Transfer Balance Logic
+            const transferForm = document.getElementById('transfer-form');
+            const transferConfirmationModal = document.getElementById('transferConfirmationModal');
+            const closeTransferModalBtn = document.getElementById('closeTransferModalBtn');
+            const cancelTransferBtn = document.getElementById('cancel-transfer-btn');
+            const confirmTransferBtn = document.getElementById('confirm-transfer-btn');
+            transferForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const recipient = document.getElementById('recipient-email').value;
+                const amount = parseFloat(document.getElementById('transfer-amount').value);
+                if (recipient && amount > 0) {
+                    const fee = amount * 0.02; // Assuming 2% fee as per the template
+                    const total = amount + fee;
+                    document.getElementById('confirm-recipient').textContent = recipient;
+                    document.getElementById('confirm-amount').textContent = `$${amount.toFixed(2)}`;
+                    document.getElementById('confirm-fee').textContent = `$${fee.toFixed(2)}`;
+                    document.getElementById('confirm-total').textContent = `$${total.toFixed(2)}`;
+                    transferConfirmationModal.classList.add('active');
+                }
+            });
+            closeTransferModalBtn.addEventListener('click', () => transferConfirmationModal.classList.remove('active'));
+            cancelTransferBtn.addEventListener('click', () => transferConfirmationModal.classList.remove('active'));
+            confirmTransferBtn.addEventListener('click', async () => {
+                transferConfirmationModal.classList.remove('active');
+                const recipient_email = document.getElementById('recipient-email').value;
+                const amount = parseFloat(document.getElementById('transfer-amount').value);
+                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+                try {
+                    const response = await fetch('{% url "transfer_balance" %}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-CSRFToken': csrfToken
+                        },
+                        body: `recipient_email=${recipient_email}&amount=${amount}`
+                    });
+                    // Django messages will handle the toast, so just reload the page
+                    window.location.reload(); 
+                } catch (error) {
+                    console.error('Fetch error during balance transfer:', error);
+                    // If there's a network error, Django messages won't be shown, so a client-side alert might be useful
+                    alert('An error occurred during balance transfer. Please try again.');
+                }
+                transferForm.reset();
+            });
+
+            // --- Transaction History & Pagination Logic ---
+            // The `transactions` data will come from Django context, not static JS array
+            const allTransactions = JSON.parse('{{ transactions_json|escapejs }}'); // Assuming transactions_json is passed from view
+            
+            let currentPage = 1;
+            const rowsPerPage = 10;
+            let filteredTransactions = [...allTransactions];
+            const searchInput = document.getElementById('transaction-search');
+            const filterSelect = document.getElementById('transaction-filter');
+            const transactionBody = document.getElementById('transaction-tbody');
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+            const pageInfo = document.getElementById('page-info');
+
+            function applyFilters() {
+                const searchTerm = searchInput.value.toLowerCase();
+                const filterValue = filterSelect.value;
+                filteredTransactions = allTransactions.filter(tx => {
+                    const searchMatch = tx.description.toLowerCase().includes(searchTerm);
+                    const filterMatch = (filterValue === 'all') || (tx.transaction_type === filterValue);
+                    return searchMatch && filterMatch;
+                });
+                currentPage = 1;
+                displayTransactions();
+            }
+
+            function displayTransactions() {
+                transactionBody.innerHTML = '';
+                const startIndex = (currentPage - 1) * rowsPerPage;
+                const endIndex = startIndex + rowsPerPage;
+                const paginatedItems = filteredTransactions.slice(startIndex, endIndex);
+                if (paginatedItems.length === 0) {
+                     transactionBody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 50px 0; color: var(--gray-text);">No transactions found.</td></tr>`;
+                } else {
+                    paginatedItems.forEach(tx => {
+                        const row = document.createElement('tr');
+                        const amountClass = tx.amount > 0 ? 'amount-credit' : 'amount-debit';
+                        const amountPrefix = tx.amount > 0 ? '+' : '';
+                        const statusClass = tx.is_successful ? 'status-completed' : 'status-pending';
+                        row.innerHTML = `
+                            <td>${new Date(tx.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+                            <td>${tx.description}</td>
+                            <td class="${amountClass}">${amountPrefix}$${Math.abs(tx.amount).toFixed(2)}</td>
+                            <td><span class="status-badge ${statusClass}">${tx.is_successful ? 'Completed' : 'Pending'}</span></td>
+                        `;
+                        transactionBody.appendChild(row);
+                    });
+                }
+                setupPagination();
+            }
+
+            function setupPagination() {
+                const totalPages = Math.ceil(filteredTransactions.length / rowsPerPage);
+                prevBtn.disabled = currentPage === 1;
+                nextBtn.disabled = currentPage === totalPages || totalPages === 0;
+                if (filteredTransactions.length > 0) {
+                    const startItem = (currentPage - 1) * rowsPerPage + 1;
+                    const endItem = Math.min(currentPage * rowsPerPage, filteredTransactions.length);
+                    pageInfo.textContent = `Showing ${startItem}-${endItem} of ${filteredTransactions.length} results`;
+                } else {
+                    pageInfo.textContent = '';
+                }
+            }
+
+            prevBtn.addEventListener('click', () => { if (currentPage > 1) { currentPage--; displayTransactions(); } });
+            nextBtn.addEventListener('click', () => {
+                const totalPages = Math.ceil(filteredTransactions.length / rowsPerPage);
+                if (currentPage < totalPages) { currentPage++; displayTransactions(); }
+            });
+
+            searchInput.addEventListener('keyup', applyFilters);
+            filterSelect.addEventListener('change', applyFilters);
+            displayTransactions();
+        });
+    </script>
+{% endblock %}
